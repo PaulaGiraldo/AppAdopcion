@@ -1,0 +1,78 @@
+import React, { useRef, useState, useEffect } from 'react';
+
+const LabelDateInput = ({
+  label,
+  name,
+  value,
+  onChange,
+  required = false,
+  error = ''
+}) => {
+  const inputRef = useRef(null);
+  const [inputValue, setInputValue] = useState('');
+
+  const calculateDateLimits = () => {
+    const today = new Date();
+    const minDate = new Date(today);
+    minDate.setFullYear(today.getFullYear() - 70);
+
+    const maxDate = new Date(today);
+    maxDate.setFullYear(today.getFullYear() - 18);
+
+    return { minDate, maxDate };
+  };
+
+  const { minDate, maxDate } = calculateDateLimits();
+
+  const formatDate = (date) => {
+    if (!date) return '';
+    const d = new Date(date);
+    return d.toISOString().split('T')[0];
+  };
+
+  useEffect(() => {
+    setInputValue(formatDate(value));
+  }, [value]);
+
+  const handleChange = (e) => {
+    const selectedValue = e.target.value;
+    setInputValue(selectedValue);
+    const selectedDate = selectedValue ? new Date(selectedValue) : null;
+    onChange({
+      target: {
+        name,
+        value: selectedDate 
+      }
+    });
+
+  };
+
+  return (
+    <div className="relative mt-6">
+      <label
+        className="absolute -top-2.5 left-4 text-xs bg-[#fdfdfd] px-1 text-blue-500 pointer-events-none"
+        onClick={() => inputRef.current.focus()}
+      >
+        {label}{required && ' *'}
+      </label>
+
+      <input
+        ref={inputRef}
+        type="date"
+        name={name}
+        value={inputValue}
+        onChange={handleChange}
+        min={formatDate(minDate)}
+        max={formatDate(maxDate)}
+        required={required}
+        className={`w-full px-4 py-2 border rounded-full transition focus:outline-none
+          ${error ? 'border-red-500 ring-2 ring-red-300' : 'border-[#6AB9F7] focus:ring-2 focus:ring-blue-400 hover:ring-2 hover:ring-[#6AB9F7]'}`}
+      />
+      {error && (
+        <p className="text-sm text-red-500 mt-1 px-2">{error}</p>
+      )}
+    </div>
+  );
+};
+
+export default LabelDateInput;
