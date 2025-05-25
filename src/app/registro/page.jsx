@@ -1,4 +1,4 @@
-import RegistroForm from "../components/RegistroForm"
+import RegistroForm from "./RegistroForm"
 import Image from "next/image";
 
 export default function Registro() {

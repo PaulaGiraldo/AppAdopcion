@@ -1,11 +1,12 @@
 import React, { useRef, useState, useEffect } from 'react';
 
-const LabelDateInput = ({ 
-  label, 
-  name, 
-  value, 
-  onChange, 
-  required = true
+const LabelDateInput = ({
+  label,
+  name,
+  value,
+  onChange,
+  required = false,
+  error = ''
 }) => {
   const inputRef = useRef(null);
   const [inputValue, setInputValue] = useState('');
@@ -14,10 +15,10 @@ const LabelDateInput = ({
     const today = new Date();
     const minDate = new Date(today);
     minDate.setFullYear(today.getFullYear() - 70);
-    
+
     const maxDate = new Date(today);
     maxDate.setFullYear(today.getFullYear() - 18);
-    
+
     return { minDate, maxDate };
   };
 
@@ -36,23 +37,14 @@ const LabelDateInput = ({
   const handleChange = (e) => {
     const selectedValue = e.target.value;
     setInputValue(selectedValue);
-    
-    if (selectedValue) {
-      const selectedDate = new Date(selectedValue);
-      onChange({
-        target: {
-          name,
-          value: selectedDate
-        }
-      });
-    } else {
-      onChange({
-        target: {
-          name,
-          value: null
-        }
-      });
-    }
+    const selectedDate = selectedValue ? new Date(selectedValue) : null;
+    onChange({
+      target: {
+        name,
+        value: selectedDate 
+      }
+    });
+
   };
 
   return (
@@ -61,9 +53,9 @@ const LabelDateInput = ({
         className="absolute -top-2.5 left-4 text-xs bg-[#fdfdfd] px-1 text-blue-500 pointer-events-none"
         onClick={() => inputRef.current.focus()}
       >
-        {label}
+        {label}{required && ' *'}
       </label>
-      
+
       <input
         ref={inputRef}
         type="date"
@@ -72,10 +64,13 @@ const LabelDateInput = ({
         onChange={handleChange}
         min={formatDate(minDate)}
         max={formatDate(maxDate)}
-        className="w-full px-4 py-2 border border-[#6AB9F7] rounded-full focus:outline-none focus:ring-2 focus:ring-blue-400 hover:ring-2 hover:ring-[#2B2A55] transition"
         required={required}
+        className={`w-full px-4 py-2 border rounded-full transition focus:outline-none
+          ${error ? 'border-red-500 ring-2 ring-red-300' : 'border-[#6AB9F7] focus:ring-2 focus:ring-blue-400 hover:ring-2 hover:ring-[#6AB9F7]'}`}
       />
-      
+      {error && (
+        <p className="text-sm text-red-500 mt-1 px-2">{error}</p>
+      )}
     </div>
   );
 };

@@ -19,18 +19,18 @@ export default function RootLayout({ children }) {
       <body
         className={OutfitFont.className}
       >
-        <div>
+        <div className="relative z-50 w-full flex justify-center mt-8 md:mt-2 md:fixed md:top-4 md:left-1/2 md:-translate-x-1/2 md:w-[275px]">
           <Image
             src="/logo.svg"
             alt="Logo"
             width={275}
             height={70}
-            className="absolute top-5 mx-auto inset-x-0 z-50">
+            className="w-40 md:w-full h-auto">
           </Image>
         </div>
 
         <NavbarDrawer />
-        {children}
+        <main className="mt-5 md:mt-0 md:pt-32 min-h-screen">{children}</main>
       </body>
     </html>
   );

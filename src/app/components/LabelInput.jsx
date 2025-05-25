@@ -1,12 +1,13 @@
 import React, { useState, useRef, useCallback } from 'react';
 
-const FloatingLabelInput = React.memo(({ 
-  label, 
-  name, 
-  type = 'text', 
-  value, 
-  onChange, 
-  required = true 
+const FloatingLabelInput = React.memo(({
+  label,
+  name,
+  type = 'text',
+  value,
+  onChange,
+  required = false,
+  error = ''
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef(null);
@@ -22,7 +23,18 @@ const FloatingLabelInput = React.memo(({
 
   return (
     <div className="relative mt-6">
+      <label
+        htmlFor={name}
+        className={`absolute left-4 transition-all duration-200 pointer-events-none ${isFocused || value
+          ? '-top-2.5 text-xs bg-[#fdfdfd] px-1 text-blue-500'
+          : 'top-2.5 text-gray-400'
+          }`}
+        onClick={handleLabelClick}
+      >
+        {label}{required && ' *'}
+      </label>
       <input
+        id={name}
         ref={inputRef}
         type={type}
         name={name}
@@ -30,19 +42,14 @@ const FloatingLabelInput = React.memo(({
         onChange={onChange}
         onFocus={handleFocus}
         onBlur={handleBlur}
-        className="w-full px-4 py-2 border border-[#6AB9F7] rounded-full focus:outline-none focus:ring-2 focus:ring-blue-400 hover:ring-2 hover:ring-[#2B2A55] transition"
         required={required}
+        className={`w-full px-4 py-2 border rounded-full transition focus:outline-none
+          ${error ? 'border-red-500 ring-2 ring-red-300' : 'border-[#6AB9F7] focus:ring-2 focus:ring-blue-400 hover:ring-2 hover:ring-[#6AB9F7]'}`}
       />
-      <label
-        className={`absolute left-4 transition-all duration-200 pointer-events-none ${
-          isFocused || value
-            ? '-top-2.5 text-xs bg-[#fdfdfd] px-1 text-blue-500'
-            : 'top-2.5 text-gray-400'
-        }`}
-        onClick={handleLabelClick}
-      >
-        {label}
-      </label>
+      {error && (
+        <p className="text-sm text-red-500 mt-1 px-2">{error}</p>
+      )}
+
     </div>
   );
 });
