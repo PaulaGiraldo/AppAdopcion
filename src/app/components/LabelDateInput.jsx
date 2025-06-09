@@ -6,7 +6,8 @@ const LabelDateInput = ({
   value,
   onChange,
   required = false,
-  error = ''
+  error = '',
+  disabled = false
 }) => {
   const inputRef = useRef(null);
   const [inputValue, setInputValue] = useState('');
@@ -41,7 +42,7 @@ const LabelDateInput = ({
     onChange({
       target: {
         name,
-        value: selectedDate 
+        value: selectedDate
       }
     });
 
@@ -65,6 +66,7 @@ const LabelDateInput = ({
         min={formatDate(minDate)}
         max={formatDate(maxDate)}
         required={required}
+        disabled={disabled}
         className={`w-full px-4 py-2 border rounded-full transition focus:outline-none
           ${error ? 'border-red-500 ring-2 ring-red-300' : 'border-[#6AB9F7] focus:ring-2 focus:ring-blue-400 hover:ring-2 hover:ring-[#6AB9F7]'}`}
       />

@@ -1,16 +1,20 @@
 'use client'
 
 import { useState, useRef } from 'react';
+import { setPersistence, browserLocalPersistence, browserSessionPersistence } from "firebase/auth";
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import FloatingLabelInput from '../components/LabelInput';
 import { auth, db } from '../../lib/firebase/config';
 
 const LoginForm = () => {
-
+    const router = useRouter();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [rememberMe, setRememberMe] = useState(false);
+
 
     const [formData, setFormData] = useState({
         correo: '',
@@ -32,10 +36,15 @@ const LoginForm = () => {
         setError(null);
 
         try {
+            await setPersistence(
+                auth,
+                rememberMe ? browserLocalPersistence : browserSessionPersistence
+            );
             const userCredential = await signInWithEmailAndPassword(auth, formData.correo, formData.password);
 
             const user = userCredential.user;
             console.log('Usuario logeado:', user);
+            router.push('/editar-perfil');
 
 
         } catch (error) {
@@ -105,6 +114,8 @@ const LoginForm = () => {
                             <input
                                 type="checkbox"
                                 id="rememberMe"
+                                checked={rememberMe}
+                                onChange={(e) => setRememberMe(e.target.checked)}
                                 className="h-4 w-4 text-[#2B2A55] focus:ring-[#2B2A55] border-gray-300 rounded"
                             />
                             <label htmlFor="rememberMe" className="ml-2 block text-sm text-gray-700">
@@ -117,8 +128,8 @@ const LoginForm = () => {
                                 type="submit"
                                 disabled={loading}
                                 className={`text-xl w-40 py-3 px-6 rounded-full transition duration-300 ${loading
-                                        ? 'bg-gray-400 text-white cursor-not-allowed'
-                                        : 'bg-[#6AB9F7] text-[#2B2A55] hover:bg-[#2B2A55] hover:text-white'
+                                    ? 'bg-gray-400 text-white cursor-not-allowed'
+                                    : 'bg-[#6AB9F7] text-[#2B2A55] hover:bg-[#2B2A55] hover:text-white'
                                     }`}
                             >
                                 {loading ? 'Cargando...' : 'Ingresar'}

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import Link from 'next/link';
 
 export default function NavbarDrawer() {
     const [isOpen, setIsOpen] = useState(false);
@@ -38,7 +39,7 @@ export default function NavbarDrawer() {
                             {[
                                 'Adoptar',
                                 'Publica un animal',
-                                'Asociate con nosotros',
+                                <Link href="/asociate" className="text-[#2B2A55] hover:text-[#6AB9F7]">Asociate con nosotros</Link>,
                                 'Comentarios o sugerencias',
                                 'Sobre nosotros',
                             ].map((texto, idx) => (
