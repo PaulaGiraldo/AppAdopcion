@@ -7,7 +7,9 @@ const LabelDateInput = ({
   onChange,
   required = false,
   error = '',
-  disabled = false
+  disabled = false,
+    minAge = 0,
+  maxAge = 100
 }) => {
   const inputRef = useRef(null);
   const [inputValue, setInputValue] = useState('');
@@ -15,10 +17,10 @@ const LabelDateInput = ({
   const calculateDateLimits = () => {
     const today = new Date();
     const minDate = new Date(today);
-    minDate.setFullYear(today.getFullYear() - 70);
+    minDate.setFullYear(today.getFullYear() - maxAge);
 
     const maxDate = new Date(today);
-    maxDate.setFullYear(today.getFullYear() - 18);
+    maxDate.setFullYear(today.getFullYear() - minAge);
 
     return { minDate, maxDate };
   };

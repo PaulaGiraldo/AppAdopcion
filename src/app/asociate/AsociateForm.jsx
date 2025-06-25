@@ -11,6 +11,7 @@ const AsociateForm = () => {
 
     const validarFormulario = () => {
         const errores = {};
+        if (!formData.nombrefundacion) errores.nombrefundacion = 'Nombre de la fundación es obligatorio';
         if (!formData.nombre) errores.nombre = 'Nombre es obligatorio';
         if (!formData.documento) errores.documento = 'Documento es obligatorio';
         if (!formData.correo.includes('@')) errores.correo = 'Correo inválido';
@@ -19,6 +20,7 @@ const AsociateForm = () => {
         return errores;
     };
     const [formData, setFormData] = useState({
+        nombrefundacion: '',
         nombre: '',
         documento: '',
         correo: '',
@@ -69,6 +71,13 @@ const AsociateForm = () => {
                         {successMessage && <p className="text-green-600">{successMessage}</p>}
                         {errorMessage && <p className="text-red-500">{errorMessage}</p>}
                         <FloatingLabelInput
+                            label="Nombre de la fundación *"
+                            name="nombrefundacion"
+                            value={formData.nombrefundacion}
+                            onChange={handleChange}
+                            error={fieldErrors.nombrefundacion}
+                        />
+                        <FloatingLabelInput
                             label="Nombre del representante legal *"
                             name="nombre"
                             value={formData.nombre}
@@ -117,21 +126,7 @@ const AsociateForm = () => {
                 {/* Columna derecha - Formulario */}
                 <div className="md:w-1/2 space-y-14">
                     <div className=" rounded-[25px] bg-[url('/yellowspots.svg')] bg-cover p-8 space-y-4  mx-auto">
-                        <p className="text-2xl font-semibold text-[#2B2A55]">¿No te funciona el formulario?</p>
-                        <div className="flex items-center gap-4">
-                            <p className="text-sm font-semibold text-[#2B2A55]">Prueba otra opción:</p>
-                            <button
-                                className={`text-sm py-3 px-6 rounded-full transition duration-300 ${loading
-                                    ? 'bg-gray-400 text-white cursor-not-allowed'
-                                    : 'bg-[#6AB9F7] text-[#2B2A55] hover:bg-[#2B2A55] hover:text-white'
-                                    }`}
-                            >
-                                Formulario de asociación
-                            </button>
-                        </div>
-                    </div>
-                    <div className=" rounded-[25px] bg-[url('/yellowspots.svg')] bg-cover p-8 space-y-4  mx-auto">
-                        <p className="text-2xl font-semibold text-[#2B2A55]">¿No sabes cómo cargar los documentos?</p>
+                        <p className="text-2xl font-semibold text-[#2B2A55]">¿Tienes problemas al cargar los archivos?</p>
                         <p className="text-sm font-semibold text-[#DD944A]">Contáctanos:</p>
                         <p className="text-sm font-semibold text-[#2B2A55]">asociaciones@hachiko.com.co</p>
                     </div>

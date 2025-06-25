@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import FloatingLabelInput from '../components/LabelInput';
 import LabelDateInput from '../components/LabelDateInput';
+import FloatingLabelSelect from '../components/LabelSelect';
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { doc, updateDoc, getDoc, serverTimestamp, getDocs } from 'firebase/firestore';
 import { auth, db, storage } from '../../lib/firebase/config';
@@ -58,6 +59,9 @@ const EditarPerfilForm = () => {
                         ...data,
                         previewFoto: data.foto || DEFAULT_PHOTO,
                     }));
+
+                } else {
+                    console.log("Usuario no existe")
                 }
             } catch (error) {
                 console.error("Error al cargar los datos del usuario:", error);
@@ -200,6 +204,9 @@ const EditarPerfilForm = () => {
                 setIsSubmitting(false);
                 return;
             }
+            console.log("Intentando actualizar UID:", uid);
+            console.log("Usuario autenticado:", auth.currentUser?.uid);
+
 
             await updateDoc(doc(db, "usuarios", uid), {
                 nombre: formData.nombre,
@@ -312,36 +319,18 @@ const EditarPerfilForm = () => {
                                 onChange={handleChange}
                             />
 
-                            <div className="relative mt-6">
-                                <svg
-                                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                                </svg>
-
-                                <label
-                                    className="absolute left-4 bg-[#fdfdfd] px-1 -top-2.5 text-xs text-blue-500 "
-                                >
-                                    Animal de interés *
-                                </label>
-                                <select
-                                    name="animal"
-                                    value={formData.animal}
-                                    onBlur={() => setIsAnimalFocused(false)}
-                                    onChange={handleSelectChange}
-                                    className="w-full px-4 py-2 border rounded-full appearance-none focus:outline-none border-[#6AB9F7] focus:ring-2 focus:ring-blue-400 hover:ring-2 hover:ring-[#6AB9F7]"
-
-                                >
-                                    <option disabled hidden>{formData.animal === 'perro' ? 'Perro' : 'Gato'}</option>
-                                    <option value="perro">Perro</option>
-                                    <option value="gato">Gato</option>
-                                </select>
-                                {fieldErrors.animal && <p className="text-sm text-red-500">{fieldErrors.animal}</p>}
-                            </div>
+                            <FloatingLabelSelect
+                                label="Animal de interés"
+                                name="animal"
+                                value={formData.animalInteres}
+                                onChange={handleSelectChange}
+                                required
+                                error={fieldErrors.animal}
+                                options={[
+                                    { value: 'perro', label: 'Perro' },
+                                    { value: 'gato', label: 'Gato' },
+                                ]}
+                            />
 
                             <button
                                 type="submit"

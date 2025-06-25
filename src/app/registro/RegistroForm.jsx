@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import FloatingLabelInput from '../components/LabelInput';
 import LabelDateInput from '../components/LabelDateInput';
+import FloatingLabelSelect from '../components/LabelSelect';
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { createUserWithEmailAndPassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -260,6 +261,8 @@ const RegistroForm = () => {
                                 value={formData.nacimiento}
                                 onChange={handleChange}
                                 error={fieldErrors.nacimiento}
+                                maxAge={70}
+                                minAge={18}
                             />
 
                             <FloatingLabelInput
@@ -288,38 +291,18 @@ const RegistroForm = () => {
                                 error={fieldErrors.confirmPassword}
                             />
 
-                            <div className="relative mt-6">
-                                <svg
-                                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    viewBox="0 0 24 24"
-                                >
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                                </svg>
-
-                                <label
-                                    className={`absolute left-4 transition-all duration-200 bg-[#fdfdfd] px-1 pointer-events-none
-                    ${isAnimalFocused || formData.animal ? '-top-2.5 text-xs text-blue-500' : 'top-2.5 text-gray-400'}`}
-                                >
-                                    Animal de interés *
-                                </label>
-                                <select
-                                    name="animal"
-                                    value={formData.animal}
-                                    onFocus={() => setIsAnimalFocused(true)}
-                                    onBlur={() => setIsAnimalFocused(false)}
-                                    onChange={handleSelectChange}
-                                    className="w-full px-4 py-2 border rounded-full appearance-none focus:outline-none border-[#6AB9F7] focus:ring-2 focus:ring-blue-400 hover:ring-2 hover:ring-[#6AB9F7]"
-
-                                >
-                                    <option value="" disabled hidden></option>
-                                    <option value="perro">Perro</option>
-                                    <option value="gato">Gato</option>
-                                </select>
-                                {fieldErrors.animal && <p className="text-sm text-red-500">{fieldErrors.animal}</p>}
-                            </div>
+                            <FloatingLabelSelect
+                                label="Animal de interés"
+                                name="animal"
+                                value={formData.animal}
+                                onChange={handleSelectChange}
+                                required
+                                error={fieldErrors.animal}
+                                options={[
+                                    { value: 'perro', label: 'Perro' },
+                                    { value: 'gato', label: 'Gato' },
+                                ]}
+                            />
 
                             <button
                                 type="submit"

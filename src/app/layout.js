@@ -25,12 +25,13 @@ export default function RootLayout({ children }) {
             alt="Logo"
             width={275}
             height={70}
-            className="w-40 md:w-full h-auto">
+            className="w-40 ">
           </Image>
         </div>
 
         <NavbarDrawer />
-        <main className="mt-5 md:mt-0 md:pt-32 min-h-screen">{children}</main>
+        <div className="h-[140px] md:h-[160px] shrink-0" />
+        <main>{children}</main>
       </body>
     </html>
   );
