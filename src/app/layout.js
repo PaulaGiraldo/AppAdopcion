@@ -2,6 +2,7 @@ import { Outfit } from "next/font/google";
 import "./globals.css";
 import Image from "next/image";
 import NavbarDrawer from "./components/NavBar";
+import Link from "next/link";
 
 export const OutfitFont = Outfit({
   variable: "--font-outfit",
@@ -18,20 +19,25 @@ export default function RootLayout({ children }) {
     <html lang="en">
       <body
         className={OutfitFont.className}
+        style={{ paddingTop: '100px' }} 
       >
-        <div className="relative z-50 w-full flex justify-center mt-8 md:mt-2 md:fixed md:top-4 md:left-1/2 md:-translate-x-1/2 md:w-[275px]">
-          <Image
-            src="/logo.svg"
-            alt="Logo"
-            width={275}
-            height={70}
-            className="w-40 ">
-          </Image>
+        <div className="fixed z-50 w-full flex flex-col items-center justify-center top-0 left-0 bg-white shadow-lg h-[100px]">
+          <div className="flex items-center justify-center h-full">
+            <Link href="/" passHref>
+              <Image
+                src="/logo.svg"
+                alt="Logo"
+                width={275}
+                height={100}
+                className="w-40 cursor-pointer"
+              />
+            </Link>
+            <div className="ml-4">
+              <NavbarDrawer />
+            </div>
+          </div>
         </div>
-
-        <NavbarDrawer />
-        <div className="h-[140px] md:h-[160px] shrink-0" />
-        <main>{children}</main>
+        <main className="w-full px-2" style={{ marginTop: '0px' }}>{children}</main>
       </body>
     </html>
   );

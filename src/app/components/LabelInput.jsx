@@ -8,6 +8,7 @@ const FloatingLabelInput = React.memo(({
   onChange,
   required = false,
   error = '',
+  bgcolor,
   disabled  = false
 }) => {
   const [isFocused, setIsFocused] = useState(false);
@@ -27,9 +28,10 @@ const FloatingLabelInput = React.memo(({
       <label
         htmlFor={name}
         className={`absolute left-4 transition-all duration-200 pointer-events-none ${isFocused || value
-          ? '-top-2.5 text-xs bg-[#fdfdfd] px-1 text-blue-500'
-          : 'top-2.5 text-gray-400'
+          ? '-top-2.5 text-xs px-1 text-[#2B2A55]'
+          : 'top-2.5 text-gray-700'
           }`}
+          style={{ backgroundColor: bgcolor || '#fdfdfd' }}
         onClick={handleLabelClick}
       >
         {label}{required && ' *'}
@@ -46,7 +48,7 @@ const FloatingLabelInput = React.memo(({
         required={required}
         disabled={disabled}
         className={`w-full px-4 py-2 border rounded-full transition focus:outline-none
-          ${error ? 'border-red-500 ring-2 ring-red-300' : 'border-[#6AB9F7] focus:ring-2 focus:ring-blue-400 hover:ring-2 hover:ring-[#6AB9F7]'}`}
+          ${error ? 'border-red-500 ring-2 ring-red-300' : 'border-[#2B2A55] focus:ring-2 focus:ring-[#2B2A55] hover:ring-2 hover:ring-[#2B2A55]'}`}
       />
       {error && (
         <p className="text-sm text-red-500 mt-1 px-2">{error}</p>

@@ -1,16 +1,24 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { addDoc, updateDoc, doc, collection, serverTimestamp } from 'firebase/firestore';
-import { db, storage } from '../../../lib/firebase/config';
+import { addDoc, updateDoc, doc, collection, serverTimestamp, getDoc, Timestamp } from 'firebase/firestore';
+import { auth, db, storage } from '../../../lib/firebase/config';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref as storageRef, deleteObject } from 'firebase/storage';
 import FloatingLabelInput from '../../components/LabelInput';
 import LabelDateInput from '../../components/LabelDateInput';
 import FloatingLabelSelect from '../../components/LabelSelect';
 import RatingSelector from '../../components/RatingSelect';
 import ImageCarousel from '@/app/components/ImageCarousel.jsx';
 
-const DEFAULT_PHOTO = '/imagen.png';
+const DEFAULT_PHOTO = '/dogframe.svg';
+
+const formatISODate = (v) => {
+  if (!v) return '';
+  const d = v.toDate ? v.toDate() : (v instanceof Date ? v : new Date(v));
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+};
 
 const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
   const fileInputRef = useRef();
@@ -25,25 +33,37 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
     personalidad: {},
     compatibilidad: {},
     historia: '',
+    responsable: {},
     imagenes: [],
-    archivos: []
   });
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
- useEffect(() => {
-  if (mascotaData) {
-    setFormData((prev) => ({
-      ...prev,
-      ...mascotaData,
-      nacimiento: mascotaData.nacimiento ? new Date(mascotaData.nacimiento) : '',
-      imagenes: mascotaData.imagenes || [],
-      archivos: [],
-    }));
-  }
-}, [mascotaData]);
+  useEffect(() => {
+    if (mascotaData) {
+      const imagenesExistentes = (mascotaData.imagenes || []).map((url) => ({
+        id: crypto.randomUUID(),
+        src: url,
+        uploaded: true,
+      }));
+      setFormData((prev) => ({
+        ...prev,
+        ...mascotaData,
+        nacimiento: mascotaData.nacimiento ? formatISODate(mascotaData.nacimiento) : '',
+        imagenes: imagenesExistentes,
+      }));
+    }
+  }, [mascotaData]);
+
+  useEffect(() => {
+    return () => {
+      formData.imagenes.forEach(img => {
+        if (img.src?.startsWith('blob:')) URL.revokeObjectURL(img.src);
+      });
+    };
+  }, [formData.imagenes]);
 
   const rasgosPersonalidad = [
     { name: 'reactividad', label: 'Reactivo' },
@@ -70,12 +90,17 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
 
   const handleImageChange = (e) => {
     const files = Array.from(e.target.files);
-    const previews = files.map((file) => URL.createObjectURL(file));
+    const items = files.map((file) => ({
+      id: crypto.randomUUID(),
+      src: URL.createObjectURL(file),
+      file,
+      uploaded: false,
+    }));
     setFormData((prev) => ({
       ...prev,
-      imagenes: [...prev.imagenes, ...previews],
-      archivos: [...prev.archivos, ...files]
+      imagenes: [...prev.imagenes, ...items],
     }));
+    e.target.value = '';
   };
 
   const validarFormulario = () => {
@@ -101,16 +126,27 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
   };
 
   const uploadImages = async () => {
-    const urls = [];
-    for (let i = 0; i < formData.archivos.length; i++) {
-      const file = formData.archivos[i];
-      const path = `mascotas/${formData.nombre}_${Date.now()}_${i}.jpg`;
-      const storageRef = ref(storage, path);
-      await uploadBytes(storageRef, file);
-      const url = await getDownloadURL(storageRef);
-      urls.push(url);
-    }
-    return urls;
+    const locales = formData.imagenes.filter((img) => img.file);
+    const results = await Promise.all(
+      locales.map(async (img, i) => {
+        const path = `mascotas/${formData.nombre}_${Date.now()}_${i}.jpg`;
+        const storageRef = ref(storage, path);
+        await uploadBytes(storageRef, img.file);
+        const url = await getDownloadURL(storageRef);
+        return { ...img, src: url, file: undefined, uploaded: true };
+      })
+    );
+
+    setFormData((prev) => ({
+      ...prev,
+      imagenes: [
+        ...prev.imagenes.filter((i) => !i.file),
+        ...results,
+      ],
+    }));
+
+
+    return results.map((r) => r.src);
   };
 
   const handleSubmit = async (e) => {
@@ -124,29 +160,64 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
     }
 
     try {
-      let imageUrls = formData.imagenes || [];
-      if (formData.archivos.length > 0) {
+      let imageUrls = formData.imagenes.map((i) => i.src).filter(Boolean);
+      if (formData.imagenes.some((i) => i.file)) {
         const nuevas = await uploadImages();
-        imageUrls = [...imageUrls.filter(url => url.startsWith('http')), ...nuevas];
+        imageUrls = [
+          ...imageUrls.filter((url) => url.startsWith('http')),
+          ...nuevas,
+        ];
       }
+
+      const user = auth.currentUser;
+      if (!user) {
+        setError("Debes iniciar sesión para crear/editar una mascota.");
+        return;
+      }
+
+      const perfilRef = doc(db, "usuarios", user.uid);
+      const perfilSnap = await getDoc(perfilRef);
+      if (!perfilSnap.exists()) {
+        setError("No se encontró el perfil del responsable.");
+        return;
+      }
+      const perfil = perfilSnap.data();
+
+      const responsableDenorm = {
+        tipo: perfil.rol === 'fundacion' ? 'fundacion' : 'persona',
+        nombre: perfil.rol === 'fundacion' ? (perfil.nombreFundacion || perfil.nombre) : perfil.nombre,
+        telefono: perfil.celular || '',
+        correo: perfil.correo || '',
+      };
+
+      const nacimientoTS = formData.nacimiento
+        ? Timestamp.fromDate(new Date(formData.nacimiento))
+        : null;
+
+
+      const responsableRef = perfilRef;
 
       const mascotaInfo = {
         nombre: formData.nombre,
         sexo: formData.sexo,
         tamano: formData.tamano,
-        nacimiento: formData.nacimiento,
+        nacimiento: nacimientoTS,
         condicion: formData.condicion,
         descripcionCondicion: formData.descripcionCondicion,
         historia: formData.historia,
         imagenes: imageUrls,
         personalidad: formData.personalidad,
         compatibilidad: formData.compatibilidad,
+        uidResponsable: user.uid,
+        responsableRef,
+        responsableDenorm,
         fechaActualizacion: serverTimestamp(),
       };
 
       if (modo === 'editar' && mascotaData?.id) {
         await updateDoc(doc(db, 'mascotas', mascotaData.id), mascotaInfo);
       } else {
+        const user = auth.currentUser;
         await addDoc(collection(db, 'mascotas'), {
           ...mascotaInfo,
           fechaCreacion: serverTimestamp(),
@@ -162,7 +233,9 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
   };
 
   return (
+
     <form onSubmit={handleSubmit} className="items-center px-4 w-[70vw] mx-auto">
+
       <div className="flex flex-col md:flex-row gap-8 w-full pt-10">
         {/* Columna izquierda */}
         <div className="md:w-1/2 space-y-6">
@@ -172,49 +245,69 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
             value={formData.nombre}
             onChange={handleChange}
             error={fieldErrors.nombre}
+            disabled={modo === 'ver'}
           />
 
           <div>
             <ImageCarousel
               images={formData.imagenes.length > 0 ? formData.imagenes : [DEFAULT_PHOTO]}
-              onDelete={(index) => {
-                const nuevasImagenes = [...formData.imagenes];
-                const nuevosArchivos = [...formData.archivos];
-                nuevasImagenes.splice(index, 1);
-                nuevosArchivos.splice(index, 1);
-                setFormData((prev) => ({
-                  ...prev,
-                  imagenes: nuevasImagenes,
-                  archivos: nuevosArchivos
-                }));
-              }}
-            />
+              onDelete={async (index) => {
+                const target = formData.imagenes?.[index];
+                if (!target) return;
 
+                if (target.src?.startsWith('blob:')) {
+                  URL.revokeObjectURL(target.src);
+                  setFormData(p => ({
+                    ...p,
+                    imagenes: p.imagenes.filter((_, i) => i !== index),
+                  }));
+                  return;
+                }
+
+                try {
+                  const r = storageRef(storage, target.src);
+                  await deleteObject(r);
+                } catch (e) {
+                  console.warn('No se pudo borrar en Storage (se continúa de todos modos):', e?.code || e?.message || e);
+                } finally {
+                  setFormData(p => ({
+                    ...p,
+                    imagenes: p.imagenes.filter((_, i) => i !== index),
+                  }));
+                }
+              }}
+              disabled={modo === 'ver'}
+
+            />
             <input type="file" ref={fileInputRef} onChange={handleImageChange} className="hidden" multiple accept="image/*" />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current.click()}
-              className="bg-[#6AB9F7] text-[#2B2A55] w-10 h-10 rounded-full flex items-center justify-center shadow-md hover:bg-[#2B2A55] hover:text-white transition mt-2"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
-              </svg>
-            </button>
+            {modo !== 'ver' && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current.click()}
+                className="bg-[#6AB9F7] text-[#2B2A55] w-10 h-10 rounded-full flex items-center justify-center shadow-md hover:bg-[#2B2A55] hover:text-white transition mt-2"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+                </svg>
+              </button>
+            )}
             {fieldErrors.imagenes && <p className="text-sm text-red-500 mt-1">{fieldErrors.imagenes}</p>}
+
 
           </div>
 
-          <div className="border border-[#FFE68E] border-[3px] rounded-lg p-6 space-y-6">
+          <div className="border border-[#FFE68E] border-[3px] bg-[#FFE68E] rounded-lg p-6 space-y-6">
             <div>
-              <p className="text-sm font-medium text-[#2B2A55] mb-2">Mi historia</p>
+              <p className="text-md font-medium text-[#2B2A55] mb-2">Mi historia</p>
               <textarea
                 name="historia"
                 value={formData.historia}
                 onChange={handleChange}
                 maxLength={1500}
-                className="w-full rounded-lg border border-[#FFE68E] resize-none text-sm text-[#2B2A55] focus:ring-2 focus:ring-[#6AB9F7] hover:ring-2 hover:ring-[#6AB9F7]"
+                className="w-full rounded-lg border border-[#FFE68E] resize-none text-sm text-[#2B2A55] focus:ring-2 focus:ring-[#2B2A55] hover:ring-2 hover:ring-[#2B2A55]"
                 rows={8}
                 placeholder="Hola, soy..."
+                disabled={modo === 'ver'}
               ></textarea>
               <div className="text-xs text-right text-gray-500">{formData.historia.length}/1500</div>
               {fieldErrors.historia && <p className="text-sm text-red-500 mt-1">{fieldErrors.historia}</p>}
@@ -231,6 +324,8 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
                 { value: 'hembra', label: 'Hembra' },
               ]}
               error={fieldErrors.sexo}
+              disabled={modo === 'ver'}
+              bgcolor={"#FFE68E"}
             />
 
             <FloatingLabelSelect
@@ -246,6 +341,8 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
                 { value: 'gigante', label: 'Gigante' },
               ]}
               error={fieldErrors.tamano}
+              disabled={modo === 'ver'}
+              bgcolor={"#FFE68E"}
             />
 
             <LabelDateInput
@@ -257,6 +354,8 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               error={fieldErrors.nacimiento}
               minAge={0}
               maxAge={29}
+              bgcolor={"#FFE68E"}
+              disabled={modo === 'ver'}
             />
 
             <FloatingLabelSelect
@@ -270,6 +369,8 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
                 { value: 'condición permanente', label: 'Condición permanente' },
               ]}
               error={fieldErrors.condicion}
+              disabled={modo === 'ver'}
+              bgcolor={"#FFE68E"}
             />
 
             <FloatingLabelInput
@@ -278,6 +379,8 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               value={formData.descripcionCondicion}
               onChange={handleChange}
               error={fieldErrors.descripcionCondicion}
+              disabled={modo === 'ver'}
+              bgcolor={"#FFE68E"}
             />
           </div>
 
@@ -285,7 +388,8 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
 
         {/* Columna derecha */}
         <div className="md:w-1/2 mt-10 md:mt-0 border border-[#FFE68E] border-[3px] rounded-lg p-6 space-y-6">
-          <p className="text-md font-medium text-[#2B2A55] mb-4">Personalidad</p>
+
+          <p className="text-lg font-medium text-[#2B2A55] mb-4">Personalidad</p>
           {rasgosPersonalidad.map(({ name, label }) => (
             <RatingSelector
               key={name}
@@ -299,10 +403,11 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
                   [e.target.name]: parseInt(e.target.value),
                 },
               }))}
+              disabled={modo === 'ver'}
             />
           ))}
 
-          <p className="text-md font-medium text-[#2B2A55] mt-8 mb-4">Bueno con</p>
+          <p className="text-lg font-medium text-[#2B2A55] mt-8 mb-4">Bueno con</p>
           {camposCompatibilidad.map(({ name, label }) => (
             <RatingSelector
               key={name}
@@ -316,18 +421,21 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
                   [e.target.name]: parseInt(e.target.value),
                 },
               }))}
+              disabled={modo === 'ver'}
             />
           ))}
         </div>
       </div>
-
-      <div className="flex justify-center mt-6">
-        <button type="submit" className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition">
-          Guardar
-        </button>
-      </div>
       {success && <p className="text-green-600 text-center mt-4">{success}</p>}
       {error && <p className="text-red-500 text-center mt-4">{error}</p>}
+      {modo !== 'ver' && (
+        <div className="flex justify-center mt-6">
+          <button type="submit" className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition">
+            Guardar
+          </button>
+        </div>
+      )}
+
     </form>
   );
 };

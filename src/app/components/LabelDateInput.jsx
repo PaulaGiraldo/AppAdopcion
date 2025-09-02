@@ -9,7 +9,8 @@ const LabelDateInput = ({
   error = '',
   disabled = false,
     minAge = 0,
-  maxAge = 100
+  maxAge = 100,
+  bgcolor,
 }) => {
   const inputRef = useRef(null);
   const [inputValue, setInputValue] = useState('');
@@ -53,7 +54,8 @@ const LabelDateInput = ({
   return (
     <div className="relative mt-6">
       <label
-        className="absolute -top-2.5 left-4 text-xs bg-[#fdfdfd] px-1 text-blue-500 pointer-events-none"
+        className="absolute -top-2.5 left-4 text-xs px-1 text-[#2B2A55] pointer-events-none"
+        style={{ backgroundColor: bgcolor || '#fdfdfd' }}
         onClick={() => inputRef.current.focus()}
       >
         {label}{required && ' *'}
@@ -70,7 +72,7 @@ const LabelDateInput = ({
         required={required}
         disabled={disabled}
         className={`w-full px-4 py-2 border rounded-full transition focus:outline-none
-          ${error ? 'border-red-500 ring-2 ring-red-300' : 'border-[#6AB9F7] focus:ring-2 focus:ring-blue-400 hover:ring-2 hover:ring-[#6AB9F7]'}`}
+          ${error ? 'border-red-500 ring-2 ring-red-300' : 'border-[#2B2A55] focus:ring-2 focus:ring-[#2B2A55] hover:ring-2 hover:ring-[#2B2A55]'}`}
       />
       {error && (
         <p className="text-sm text-red-500 mt-1 px-2">{error}</p>

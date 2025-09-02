@@ -17,7 +17,10 @@ export default function EditarPerroPage({ params }) {
       id,
       ...data,
       fechaCreacion: data.fechaCreacion?.toDate()?.toISOString() || null,
-      nacimiento: data.nacimiento?.toDate()?.toISOString() || ''
+      fechaActualizacion: data.fechaActualizacion?.toDate()?.toISOString() || null,
+      nacimiento: data.nacimiento instanceof Date
+        ? data.nacimiento.toISOString()
+        : data.nacimiento?.toDate?.()?.toISOString() || ''
     };
   }
 

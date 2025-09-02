@@ -10,14 +10,15 @@ const RatingSelector = ({
   required = false,
   error = '',
   minLabel = 'Muy bajo',
-  maxLabel = 'Muy alto'
+  maxLabel = 'Muy alto',
+  disabled = false
 }) => {
   const [hovered, setHovered] = useState(null);
 
   return (
     <div className="mb-6">
       <div className="flex items-center justify-between gap-3">
-        <label className="text-sm text-[#2B2A55] font-medium whitespace-nowrap">
+        <label className="text-md text-[#2B2A55] font-medium whitespace-nowrap">
           {pregunta}{required && <span className="text-red-500"> *</span>}
         </label>
         <div className="flex gap-1">
@@ -26,14 +27,19 @@ const RatingSelector = ({
               key={num}
               type="button"
               name={name}
-              onClick={() => onChange({ target: { name, value: num } })}
-              onMouseEnter={() => setHovered(num)}
-              onMouseLeave={() => setHovered(null)}
+              onClick={() => {
+                if (!disabled) {
+                  onChange({ target: { name, value: num } });
+                }
+              }}
+              onMouseEnter={() => !disabled && setHovered(num)}
+              onMouseLeave={() => !disabled && setHovered(null)}
+              disabled={disabled}
               className={`w-7 h-7 rounded-full border text-sm font-medium flex items-center justify-center
-                ${value >= num || (hovered && hovered >= num)
+                 ${value >= num || (hovered && hovered >= num)
                   ? 'bg-[#6AB9F7] text-white border-[#2B2A55]'
                   : 'bg-white border-[#6AB9F7] text-[#2B2A55]'
-                } hover:bg-[#2B2A55] hover:text-white transition`}
+                } ${!disabled ? 'hover:bg-[#2B2A55] hover:text-white' : ''} transition`}
             >
               {num}
             </button>
