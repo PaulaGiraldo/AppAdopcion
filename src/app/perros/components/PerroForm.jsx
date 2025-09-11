@@ -10,6 +10,7 @@ import LabelDateInput from '../../components/LabelDateInput';
 import FloatingLabelSelect from '../../components/LabelSelect';
 import RatingSelector from '../../components/RatingSelect';
 import ImageCarousel from '@/app/components/ImageCarousel.jsx';
+import { computeUrgency } from '@/lib/urgencia';
 
 const DEFAULT_PHOTO = '/dogframe.svg';
 
@@ -112,9 +113,6 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
     if (!formData.condicion) errores.condicion = 'La condición médica es obligatoria';
     if (!formData.descripcionCondicion) errores.descripcionCondicion = 'La descripción es obligatoria';
     if (!formData.historia) errores.historia = 'La historia es obligatoria';
-    if (modo === 'crear' && formData.archivos.length === 0 && formData.imagenes.length === 0)
-      errores.imagenes = 'Debes subir al menos una imagen';
-
     rasgosPersonalidad.forEach(({ name }) => {
       if (!formData.personalidad[name]) errores[name] = 'Requerido';
     });
@@ -194,250 +192,258 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         ? Timestamp.fromDate(new Date(formData.nacimiento))
         : null;
 
-
-      const responsableRef = perfilRef;
-
-      const mascotaInfo = {
-        nombre: formData.nombre,
-        sexo: formData.sexo,
-        tamano: formData.tamano,
-        nacimiento: nacimientoTS,
+      const urgencia = computeUrgency({
         condicion: formData.condicion,
-        descripcionCondicion: formData.descripcionCondicion,
-        historia: formData.historia,
-        imagenes: imageUrls,
-        personalidad: formData.personalidad,
-        compatibilidad: formData.compatibilidad,
-        uidResponsable: user.uid,
-        responsableRef,
+        nacimiento: formData.nacimiento,        
         responsableDenorm,
-        fechaActualizacion: serverTimestamp(),
-      };
+      });
 
-      if (modo === 'editar' && mascotaData?.id) {
-        await updateDoc(doc(db, 'mascotas', mascotaData.id), mascotaInfo);
-      } else {
-        const user = auth.currentUser;
-        await addDoc(collection(db, 'mascotas'), {
-          ...mascotaInfo,
-          fechaCreacion: serverTimestamp(),
-        });
-      }
+    const responsableRef = perfilRef;
 
-      setSuccess('Datos guardados correctamente');
-      if (onSuccess) onSuccess();
-    } catch (err) {
-      console.error(err);
-      setError('Error al guardar los datos');
+    const mascotaInfo = {
+      nombre: formData.nombre,
+      sexo: formData.sexo,
+      tamano: formData.tamano,
+      nacimiento: nacimientoTS,
+      condicion: formData.condicion,
+      descripcionCondicion: formData.descripcionCondicion,
+      historia: formData.historia,
+      imagenes: imageUrls,
+      personalidad: formData.personalidad,
+      compatibilidad: formData.compatibilidad,
+      uidResponsable: user.uid,
+      responsableRef,
+      responsableDenorm,
+      urgencia,
+      tipo: 'perro',
+      estado: 'en adopcion',
+      fechaActualizacion: serverTimestamp(),
+    };
+
+    if (modo === 'editar' && mascotaData?.id) {
+      await updateDoc(doc(db, 'mascotas', mascotaData.id), mascotaInfo);
+    } else {
+      const user = auth.currentUser;
+      await addDoc(collection(db, 'mascotas'), {
+        ...mascotaInfo,
+        fechaCreacion: serverTimestamp(),
+      });
     }
-  };
 
-  return (
+    setSuccess('Datos guardados correctamente');
+    if (onSuccess) onSuccess();
+  } catch (err) {
+    console.error(err);
+    setError('Error al guardar los datos');
+  }
+};
 
-    <form onSubmit={handleSubmit} className="items-center px-4 w-[70vw] mx-auto">
+return (
 
-      <div className="flex flex-col md:flex-row gap-8 w-full pt-10">
-        {/* Columna izquierda */}
-        <div className="md:w-1/2 space-y-6">
-          <FloatingLabelInput
-            label="Nombre"
-            name="nombre"
-            value={formData.nombre}
+  <form onSubmit={handleSubmit} className="items-center px-4 w-[70vw] mx-auto">
+
+    <div className="flex flex-col md:flex-row gap-8 w-full pt-10">
+      {/* Columna izquierda */}
+      <div className="md:w-1/2 space-y-6">
+        <FloatingLabelInput
+          label="Nombre"
+          name="nombre"
+          value={formData.nombre}
+          onChange={handleChange}
+          error={fieldErrors.nombre}
+          disabled={modo === 'ver'}
+        />
+
+        <div>
+          <ImageCarousel
+            images={formData.imagenes.length > 0 ? formData.imagenes : [DEFAULT_PHOTO]}
+            onDelete={async (index) => {
+              const target = formData.imagenes?.[index];
+              if (!target) return;
+
+              if (target.src?.startsWith('blob:')) {
+                URL.revokeObjectURL(target.src);
+                setFormData(p => ({
+                  ...p,
+                  imagenes: p.imagenes.filter((_, i) => i !== index),
+                }));
+                return;
+              }
+
+              try {
+                const r = storageRef(storage, target.src);
+                await deleteObject(r);
+              } catch (e) {
+                console.warn('No se pudo borrar en Storage (se continúa de todos modos):', e?.code || e?.message || e);
+              } finally {
+                setFormData(p => ({
+                  ...p,
+                  imagenes: p.imagenes.filter((_, i) => i !== index),
+                }));
+              }
+            }}
+            disabled={modo === 'ver'}
+
+          />
+          <input type="file" ref={fileInputRef} onChange={handleImageChange} className="hidden" multiple accept="image/*" />
+          {modo !== 'ver' && (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current.click()}
+              className="bg-[#6AB9F7] text-[#2B2A55] w-10 h-10 rounded-full flex items-center justify-center shadow-md hover:bg-[#2B2A55] hover:text-white transition mt-2"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+              </svg>
+            </button>
+          )}
+          {fieldErrors.imagenes && <p className="text-sm text-red-500 mt-1">{fieldErrors.imagenes}</p>}
+
+
+        </div>
+
+        <div className="border border-[#FFE68E] border-[3px] bg-[#FFE68E] rounded-lg p-6 space-y-6">
+          <div>
+            <p className="text-md font-medium text-[#2B2A55] mb-2">Mi historia</p>
+            <textarea
+              name="historia"
+              value={formData.historia}
+              onChange={handleChange}
+              maxLength={1500}
+              className="w-full rounded-lg border border-[#FFE68E] resize-none text-sm text-[#2B2A55] focus:ring-2 focus:ring-[#2B2A55] hover:ring-2 hover:ring-[#2B2A55]"
+              rows={8}
+              placeholder="Hola, soy..."
+              disabled={modo === 'ver'}
+            ></textarea>
+            <div className="text-xs text-right text-gray-500">{formData.historia.length}/1500</div>
+            {fieldErrors.historia && <p className="text-sm text-red-500 mt-1">{fieldErrors.historia}</p>}
+
+          </div>
+
+          <FloatingLabelSelect
+            label="Sexo *"
+            name="sexo"
+            value={formData.sexo}
             onChange={handleChange}
-            error={fieldErrors.nombre}
+            options={[
+              { value: 'macho', label: 'Macho' },
+              { value: 'hembra', label: 'Hembra' },
+            ]}
+            error={fieldErrors.sexo}
+            disabled={modo === 'ver'}
+            bgcolor={"#FFE68E"}
+          />
+
+          <FloatingLabelSelect
+            label="Tamaño"
+            name="tamano"
+            value={formData.tamano}
+            onChange={handleChange}
+            options={[
+              { value: 'mini', label: 'Mini' },
+              { value: 'pequeño', label: 'Pequeño' },
+              { value: 'mediano', label: 'Mediano' },
+              { value: 'grande', label: 'Grande' },
+              { value: 'gigante', label: 'Gigante' },
+            ]}
+            error={fieldErrors.tamano}
+            disabled={modo === 'ver'}
+            bgcolor={"#FFE68E"}
+          />
+
+          <LabelDateInput
+            type="date"
+            name="nacimiento"
+            label="Fecha de nacimiento *"
+            value={formData.nacimiento}
+            onChange={handleChange}
+            error={fieldErrors.nacimiento}
+            minAge={0}
+            maxAge={29}
+            bgcolor={"#FFE68E"}
             disabled={modo === 'ver'}
           />
 
-          <div>
-            <ImageCarousel
-              images={formData.imagenes.length > 0 ? formData.imagenes : [DEFAULT_PHOTO]}
-              onDelete={async (index) => {
-                const target = formData.imagenes?.[index];
-                if (!target) return;
+          <FloatingLabelSelect
+            label="Condición médica *"
+            name="condicion"
+            value={formData.condicion}
+            onChange={handleChange}
+            options={[
+              { value: 'sano', label: 'Sano' },
+              { value: 'en tratamiento', label: 'En tratamiento' },
+              { value: 'condición permanente', label: 'Condición permanente' },
+            ]}
+            error={fieldErrors.condicion}
+            disabled={modo === 'ver'}
+            bgcolor={"#FFE68E"}
+          />
 
-                if (target.src?.startsWith('blob:')) {
-                  URL.revokeObjectURL(target.src);
-                  setFormData(p => ({
-                    ...p,
-                    imagenes: p.imagenes.filter((_, i) => i !== index),
-                  }));
-                  return;
-                }
-
-                try {
-                  const r = storageRef(storage, target.src);
-                  await deleteObject(r);
-                } catch (e) {
-                  console.warn('No se pudo borrar en Storage (se continúa de todos modos):', e?.code || e?.message || e);
-                } finally {
-                  setFormData(p => ({
-                    ...p,
-                    imagenes: p.imagenes.filter((_, i) => i !== index),
-                  }));
-                }
-              }}
-              disabled={modo === 'ver'}
-
-            />
-            <input type="file" ref={fileInputRef} onChange={handleImageChange} className="hidden" multiple accept="image/*" />
-            {modo !== 'ver' && (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current.click()}
-                className="bg-[#6AB9F7] text-[#2B2A55] w-10 h-10 rounded-full flex items-center justify-center shadow-md hover:bg-[#2B2A55] hover:text-white transition mt-2"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
-                </svg>
-              </button>
-            )}
-            {fieldErrors.imagenes && <p className="text-sm text-red-500 mt-1">{fieldErrors.imagenes}</p>}
-
-
-          </div>
-
-          <div className="border border-[#FFE68E] border-[3px] bg-[#FFE68E] rounded-lg p-6 space-y-6">
-            <div>
-              <p className="text-md font-medium text-[#2B2A55] mb-2">Mi historia</p>
-              <textarea
-                name="historia"
-                value={formData.historia}
-                onChange={handleChange}
-                maxLength={1500}
-                className="w-full rounded-lg border border-[#FFE68E] resize-none text-sm text-[#2B2A55] focus:ring-2 focus:ring-[#2B2A55] hover:ring-2 hover:ring-[#2B2A55]"
-                rows={8}
-                placeholder="Hola, soy..."
-                disabled={modo === 'ver'}
-              ></textarea>
-              <div className="text-xs text-right text-gray-500">{formData.historia.length}/1500</div>
-              {fieldErrors.historia && <p className="text-sm text-red-500 mt-1">{fieldErrors.historia}</p>}
-
-            </div>
-
-            <FloatingLabelSelect
-              label="Sexo *"
-              name="sexo"
-              value={formData.sexo}
-              onChange={handleChange}
-              options={[
-                { value: 'macho', label: 'Macho' },
-                { value: 'hembra', label: 'Hembra' },
-              ]}
-              error={fieldErrors.sexo}
-              disabled={modo === 'ver'}
-              bgcolor={"#FFE68E"}
-            />
-
-            <FloatingLabelSelect
-              label="Tamaño"
-              name="tamano"
-              value={formData.tamano}
-              onChange={handleChange}
-              options={[
-                { value: 'mini', label: 'Mini' },
-                { value: 'pequeño', label: 'Pequeño' },
-                { value: 'mediano', label: 'Mediano' },
-                { value: 'grande', label: 'Grande' },
-                { value: 'gigante', label: 'Gigante' },
-              ]}
-              error={fieldErrors.tamano}
-              disabled={modo === 'ver'}
-              bgcolor={"#FFE68E"}
-            />
-
-            <LabelDateInput
-              type="date"
-              name="nacimiento"
-              label="Fecha de nacimiento *"
-              value={formData.nacimiento}
-              onChange={handleChange}
-              error={fieldErrors.nacimiento}
-              minAge={0}
-              maxAge={29}
-              bgcolor={"#FFE68E"}
-              disabled={modo === 'ver'}
-            />
-
-            <FloatingLabelSelect
-              label="Condición médica *"
-              name="condicion"
-              value={formData.condicion}
-              onChange={handleChange}
-              options={[
-                { value: 'sano', label: 'Sano' },
-                { value: 'en tratamiento', label: 'En tratamiento' },
-                { value: 'condición permanente', label: 'Condición permanente' },
-              ]}
-              error={fieldErrors.condicion}
-              disabled={modo === 'ver'}
-              bgcolor={"#FFE68E"}
-            />
-
-            <FloatingLabelInput
-              label="Describe la condición médica"
-              name="descripcionCondicion"
-              value={formData.descripcionCondicion}
-              onChange={handleChange}
-              error={fieldErrors.descripcionCondicion}
-              disabled={modo === 'ver'}
-              bgcolor={"#FFE68E"}
-            />
-          </div>
-
+          <FloatingLabelInput
+            label="Describe la condición médica"
+            name="descripcionCondicion"
+            value={formData.descripcionCondicion}
+            onChange={handleChange}
+            error={fieldErrors.descripcionCondicion}
+            disabled={modo === 'ver'}
+            bgcolor={"#FFE68E"}
+          />
         </div>
 
-        {/* Columna derecha */}
-        <div className="md:w-1/2 mt-10 md:mt-0 border border-[#FFE68E] border-[3px] rounded-lg p-6 space-y-6">
-
-          <p className="text-lg font-medium text-[#2B2A55] mb-4">Personalidad</p>
-          {rasgosPersonalidad.map(({ name, label }) => (
-            <RatingSelector
-              key={name}
-              pregunta={label}
-              name={name}
-              value={formData.personalidad[name] || 0}
-              onChange={(e) => setFormData((prev) => ({
-                ...prev,
-                personalidad: {
-                  ...prev.personalidad,
-                  [e.target.name]: parseInt(e.target.value),
-                },
-              }))}
-              disabled={modo === 'ver'}
-            />
-          ))}
-
-          <p className="text-lg font-medium text-[#2B2A55] mt-8 mb-4">Bueno con</p>
-          {camposCompatibilidad.map(({ name, label }) => (
-            <RatingSelector
-              key={name}
-              pregunta={label}
-              name={name}
-              value={formData.compatibilidad[name] || 0}
-              onChange={(e) => setFormData((prev) => ({
-                ...prev,
-                compatibilidad: {
-                  ...prev.compatibilidad,
-                  [e.target.name]: parseInt(e.target.value),
-                },
-              }))}
-              disabled={modo === 'ver'}
-            />
-          ))}
-        </div>
       </div>
-      {success && <p className="text-green-600 text-center mt-4">{success}</p>}
-      {error && <p className="text-red-500 text-center mt-4">{error}</p>}
-      {modo !== 'ver' && (
-        <div className="flex justify-center mt-6">
-          <button type="submit" className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition">
-            Guardar
-          </button>
-        </div>
-      )}
 
-    </form>
-  );
+      {/* Columna derecha */}
+      <div className="md:w-1/2 mt-10 md:mt-0 border border-[#FFE68E] border-[3px] rounded-lg p-6 space-y-6">
+
+        <p className="text-lg font-medium text-[#2B2A55] mb-4">Personalidad</p>
+        {rasgosPersonalidad.map(({ name, label }) => (
+          <RatingSelector
+            key={name}
+            pregunta={label}
+            name={name}
+            value={formData.personalidad[name] || 0}
+            onChange={(e) => setFormData((prev) => ({
+              ...prev,
+              personalidad: {
+                ...prev.personalidad,
+                [e.target.name]: parseInt(e.target.value),
+              },
+            }))}
+            disabled={modo === 'ver'}
+          />
+        ))}
+
+        <p className="text-lg font-medium text-[#2B2A55] mt-8 mb-4">Bueno con</p>
+        {camposCompatibilidad.map(({ name, label }) => (
+          <RatingSelector
+            key={name}
+            pregunta={label}
+            name={name}
+            value={formData.compatibilidad[name] || 0}
+            onChange={(e) => setFormData((prev) => ({
+              ...prev,
+              compatibilidad: {
+                ...prev.compatibilidad,
+                [e.target.name]: parseInt(e.target.value),
+              },
+            }))}
+            disabled={modo === 'ver'}
+          />
+        ))}
+      </div>
+    </div>
+    {success && <p className="text-green-600 text-center mt-4">{success}</p>}
+    {error && <p className="text-red-500 text-center mt-4">{error}</p>}
+    {modo !== 'ver' && (
+      <div className="flex justify-center mt-6">
+        <button type="submit" className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition">
+          Guardar
+        </button>
+      </div>
+    )}
+
+  </form>
+);
 };
 
 export default PerroForm;

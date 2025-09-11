@@ -3,6 +3,7 @@ import "./globals.css";
 import Image from "next/image";
 import NavbarDrawer from "./components/NavBar";
 import Link from "next/link";
+import HomeButton from "./components/HomeButton";
 
 export const OutfitFont = Outfit({
   variable: "--font-outfit",
@@ -23,15 +24,7 @@ export default function RootLayout({ children }) {
       >
         <div className="fixed z-50 w-full flex flex-col items-center justify-center top-0 left-0 bg-white shadow-lg h-[100px]">
           <div className="flex items-center justify-center h-full">
-            <Link href="/" passHref>
-              <Image
-                src="/logo.svg"
-                alt="Logo"
-                width={275}
-                height={100}
-                className="w-40 cursor-pointer"
-              />
-            </Link>
+            <HomeButton />
             <div className="ml-4">
               <NavbarDrawer />
             </div>

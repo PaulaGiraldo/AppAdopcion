@@ -1,16 +1,25 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { addDoc, updateDoc, doc, collection, serverTimestamp, getDoc } from 'firebase/firestore';
+import { addDoc, updateDoc, doc, collection, serverTimestamp, getDoc, Timestamp } from 'firebase/firestore';
 import { auth, db, storage } from '../../../lib/firebase/config';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref as storageRef, deleteObject } from 'firebase/storage';
 import FloatingLabelInput from '../../components/LabelInput';
 import LabelDateInput from '../../components/LabelDateInput';
 import FloatingLabelSelect from '../../components/LabelSelect';
 import RatingSelector from '../../components/RatingSelect';
 import ImageCarousel from '@/app/components/ImageCarousel.jsx';
+import { computeUrgency } from '@/lib/urgencia';
 
 const DEFAULT_PHOTO = '/catframe.svg';
+
+const formatISODate = (v) => {
+  if (!v) return '';
+  const d = v.toDate ? v.toDate() : (v instanceof Date ? v : new Date(v));
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+};
 
 const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
   const fileInputRef = useRef();
@@ -27,7 +36,6 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
     historia: '',
     responsable: {},
     imagenes: [],
-    archivos: []
   });
 
   const [fieldErrors, setFieldErrors] = useState({});
@@ -36,15 +44,27 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
 
   useEffect(() => {
     if (mascotaData) {
+      const imagenesExistentes = (mascotaData.imagenes || []).map((url) => ({
+        id: crypto.randomUUID(),
+        src: url,
+        uploaded: true,
+      }));
       setFormData((prev) => ({
         ...prev,
         ...mascotaData,
-        nacimiento: mascotaData.nacimiento ? new Date(mascotaData.nacimiento) : '',
-        imagenes: mascotaData.imagenes || [],
-        archivos: [],
+        nacimiento: mascotaData.nacimiento ? formatISODate(mascotaData.nacimiento) : '',
+        imagenes: imagenesExistentes,
       }));
     }
   }, [mascotaData]);
+
+  useEffect(() => {
+    return () => {
+      formData.imagenes.forEach((img) => {
+        if (img.src?.startsWith('blob:')) URL.revokeObjectURL(img.src);
+      });
+    };
+  }, [formData.imagenes]);
 
   const rasgosPersonalidad = [
     { name: 'neuroticismo', label: 'Neuroticismo' },
@@ -68,13 +88,18 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
   };
 
   const handleImageChange = (e) => {
-    const files = Array.from(e.target.files);
-    const previews = files.map((file) => URL.createObjectURL(file));
+    const files = Array.from(e.target.files || []);
+    const items = files.map((file) => ({
+      id: crypto.randomUUID(),
+      src: URL.createObjectURL(file),
+      file,
+      uploaded: false,
+    }));
     setFormData((prev) => ({
       ...prev,
-      imagenes: [...prev.imagenes, ...previews],
-      archivos: [...prev.archivos, ...files]
+      imagenes: [...prev.imagenes, ...items],
     }));
+    e.target.value = '';
   };
 
   const validarFormulario = () => {
@@ -86,8 +111,6 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
     if (!formData.condicion) errores.condicion = 'La condición médica es obligatoria';
     if (!formData.descripcionCondicion) errores.descripcionCondicion = 'La descripción es obligatoria';
     if (!formData.historia) errores.historia = 'La historia es obligatoria';
-    if (modo === 'crear' && formData.archivos.length === 0 && formData.imagenes.length === 0)
-      errores.imagenes = 'Debes subir al menos una imagen';
 
     rasgosPersonalidad.forEach(({ name }) => {
       if (!formData.personalidad[name]) errores[name] = 'Requerido';
@@ -100,16 +123,26 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
   };
 
   const uploadImages = async () => {
-    const urls = [];
-    for (let i = 0; i < formData.archivos.length; i++) {
-      const file = formData.archivos[i];
-      const path = `gatos/${formData.nombre}_${Date.now()}_${i}.jpg`;
-      const storageRef = ref(storage, path);
-      await uploadBytes(storageRef, file);
-      const url = await getDownloadURL(storageRef);
-      urls.push(url);
-    }
-    return urls;
+    const locales = formData.imagenes.filter((img) => img.file);
+    const results = await Promise.all(
+      locales.map(async (img, i) => {
+        const path = `mascotas/${formData.nombre}_${Date.now()}_${i}.jpg`;
+        const sref = ref(storage, path);
+        await uploadBytes(sref, img.file);
+        const url = await getDownloadURL(sref);
+        return { ...img, src: url, file: undefined, uploaded: true };
+      })
+    );
+
+    setFormData((prev) => ({
+      ...prev,
+      imagenes: [
+        ...prev.imagenes.filter((i) => !i.file),
+        ...results,
+      ],
+    }));
+
+    return results.map((r) => r.src);
   };
 
   const handleSubmit = async (e) => {
@@ -123,62 +156,73 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
     }
 
     try {
-      let imageUrls = formData.imagenes || [];
-      if (formData.archivos.length > 0) {
-        imageUrls = await uploadImages();
-
-        setFormData((prev) => ({
-          ...prev,
-          imagenes: imageUrls
-        }));
+      let imageUrls = formData.imagenes.map((i) => i.src).filter(Boolean);
+      if (formData.imagenes.some((i) => i.file)) {
+        const nuevas = await uploadImages();
+        imageUrls = [
+          ...imageUrls.filter((url) => url.startsWith('http')),
+          ...nuevas,
+        ];
       }
 
       const user = auth.currentUser;
       if (!user) {
-        setError("Debes iniciar sesión para crear/editar una mascota.");
+        setError('Debes iniciar sesión para crear/editar una mascota.');
         return;
       }
 
-      const perfilRef = doc(db, "usuarios", user.uid);
+      const perfilRef = doc(db, 'usuarios', user.uid);
       const perfilSnap = await getDoc(perfilRef);
       if (!perfilSnap.exists()) {
-        setError("No se encontró el perfil del responsable.");
+        setError('No se encontró el perfil del responsable.');
         return;
       }
       const perfil = perfilSnap.data();
 
-      const responsable = {
-        tipo: perfil.rol === "fundacion" ? "fundacion" : "persona",
-        uid: user.uid,
-        ref: perfilRef,
-        nombre: perfil.rol === "fundacion" ? (perfil.nombreFundacion || perfil.nombre) : perfil.nombre,
-        telefono: perfil.celular || "",
-        correo: perfil.correo || ""
+      const responsableDenorm = {
+        tipo: perfil.rol === 'fundacion' ? 'fundacion' : 'persona',
+        nombre: perfil.rol === 'fundacion' ? (perfil.nombreFundacion || perfil.nombre) : perfil.nombre,
+        telefono: perfil.celular || '',
+        correo: perfil.correo || '',
       };
+
+      const nacimientoTS = formData.nacimiento
+        ? Timestamp.fromDate(new Date(formData.nacimiento))
+        : null;
+
+      const urgencia = computeUrgency({
+        condicion: formData.condicion,
+        nacimiento: formData.nacimiento,
+        responsableDenorm,
+      });
+
+      const responsableRef = perfilRef;
 
       const mascotaInfo = {
         nombre: formData.nombre,
         sexo: formData.sexo,
         tamano: formData.tamano,
-        nacimiento: formData.nacimiento,
+        nacimiento: nacimientoTS,
         condicion: formData.condicion,
         descripcionCondicion: formData.descripcionCondicion,
         historia: formData.historia,
         imagenes: imageUrls,
         personalidad: formData.personalidad,
         compatibilidad: formData.compatibilidad,
-        responsable,
+        uidResponsable: user.uid,
+        responsableRef,
+        responsableDenorm,
+        urgencia,
+        tipo: 'gato',
+        estado: 'en adopcion',
         fechaActualizacion: serverTimestamp(),
       };
 
       if (modo === 'editar' && mascotaData?.id) {
         await updateDoc(doc(db, 'mascotas', mascotaData.id), mascotaInfo);
       } else {
-        const user = auth.currentUser;
         await addDoc(collection(db, 'mascotas'), {
           ...mascotaInfo,
-          uidResponsable: user.uid,
-          responsableRef: doc(db, 'usuarios', user.uid),
           fechaCreacion: serverTimestamp(),
         });
       }
@@ -194,6 +238,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
   return (
     <form onSubmit={handleSubmit} className="items-center px-4 w-[70vw] mx-auto">
       <div className="flex flex-col md:flex-row gap-8 w-full pt-10">
+        {/* Columna izquierda */}
         <div className="md:w-1/2 space-y-6">
           <FloatingLabelInput
             label="Nombre"
@@ -207,21 +252,41 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
           <div>
             <ImageCarousel
               images={formData.imagenes.length > 0 ? formData.imagenes : [DEFAULT_PHOTO]}
-              onDelete={(index) => {
-                const nuevasImagenes = [...formData.imagenes];
-                const nuevosArchivos = [...formData.archivos];
-                nuevasImagenes.splice(index, 1);
-                nuevosArchivos.splice(index, 1);
-                setFormData((prev) => ({
-                  ...prev,
-                  imagenes: nuevasImagenes,
-                  archivos: nuevosArchivos
-                }));
+              onDelete={async (index) => {
+                const target = formData.imagenes?.[index];
+                if (!target) return;
+
+                if (target.src?.startsWith('blob:')) {
+                  URL.revokeObjectURL(target.src);
+                  setFormData((p) => ({
+                    ...p,
+                    imagenes: p.imagenes.filter((_, i) => i !== index),
+                  }));
+                  return;
+                }
+
+                try {
+                  const r = storageRef(storage, target.src);
+                  await deleteObject(r);
+                } catch (e) {
+                  console.warn('No se pudo borrar en Storage (se continúa de todos modos):', e?.code || e?.message || e);
+                } finally {
+                  setFormData((p) => ({
+                    ...p,
+                    imagenes: p.imagenes.filter((_, i) => i !== index),
+                  }));
+                }
               }}
               disabled={modo === 'ver'}
             />
-
-            <input type="file" ref={fileInputRef} onChange={handleImageChange} className="hidden" multiple accept="image/*" />
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleImageChange}
+              className="hidden"
+              multiple
+              accept="image/*"
+            />
             {modo !== 'ver' && (
               <button
                 type="button"
@@ -236,10 +301,9 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
             {fieldErrors.imagenes && <p className="text-sm text-red-500 mt-1">{fieldErrors.imagenes}</p>}
           </div>
 
-
-          <div className="border border-[#FFE68E] bg-[#FFE68E] border-[3px] rounded-lg p-6 space-y-6">
+          <div className="border border-[#FFE68E] border-[3px] bg-[#FFE68E] rounded-lg p-6 space-y-6">
             <div>
-              <p className="text-sm font-medium text-[#2B2A55] mb-2">Mi historia</p>
+              <p className="text-md font-medium text-[#2B2A55] mb-2">Mi historia</p>
               <textarea
                 name="historia"
                 value={formData.historia}
@@ -269,7 +333,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
             />
 
             <FloatingLabelSelect
-              label="Tamaño *"
+              label="Tamaño"
               name="tamano"
               value={formData.tamano}
               onChange={handleChange}
@@ -293,8 +357,8 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               error={fieldErrors.nacimiento}
               minAge={0}
               maxAge={29}
-              disabled={modo === 'ver'}
               bgcolor={"#FFE68E"}
+              disabled={modo === 'ver'}
             />
 
             <FloatingLabelSelect
@@ -323,45 +387,45 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
             />
           </div>
         </div>
+
         {/* Columna derecha */}
         <div className="md:w-1/2 mt-10 md:mt-0 border border-[#FFE68E] border-[3px] rounded-lg p-6 space-y-6">
-          {modo !== 'crear' && (
-            <div className="mb-6">
-              <p className="text-sm font-medium text-[#2B2A55] mb-2">Adopción Urgente</p>
-            </div>
-          )}
-          <p className="text-md font-medium text-[#2B2A55] mb-4">Personalidad</p>
+          <p className="text-lg font-medium text-[#2B2A55] mb-4">Personalidad</p>
           {rasgosPersonalidad.map(({ name, label }) => (
             <RatingSelector
               key={name}
               pregunta={label}
               name={name}
               value={formData.personalidad[name] || 0}
-              onChange={(e) => setFormData((prev) => ({
-                ...prev,
-                personalidad: {
-                  ...prev.personalidad,
-                  [e.target.name]: parseInt(e.target.value),
-                },
-              }))}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  personalidad: {
+                    ...prev.personalidad,
+                    [e.target.name]: parseInt(e.target.value),
+                  },
+                }))
+              }
               disabled={modo === 'ver'}
             />
           ))}
 
-          <p className="text-md font-medium text-[#2B2A55] mt-8 mb-4">Bueno con</p>
+          <p className="text-lg font-medium text-[#2B2A55] mt-8 mb-4">Bueno con</p>
           {camposCompatibilidad.map(({ name, label }) => (
             <RatingSelector
               key={name}
               pregunta={label}
               name={name}
               value={formData.compatibilidad[name] || 0}
-              onChange={(e) => setFormData((prev) => ({
-                ...prev,
-                compatibilidad: {
-                  ...prev.compatibilidad,
-                  [e.target.name]: parseInt(e.target.value),
-                },
-              }))}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  compatibilidad: {
+                    ...prev.compatibilidad,
+                    [e.target.name]: parseInt(e.target.value),
+                  },
+                }))
+              }
               disabled={modo === 'ver'}
             />
           ))}
@@ -371,12 +435,14 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
       {error && <p className="text-red-500 text-center mt-4">{error}</p>}
       {modo !== 'ver' && (
         <div className="flex justify-center mt-6">
-          <button type="submit" className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition">
+          <button
+            type="submit"
+            className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition"
+          >
             Guardar
           </button>
         </div>
       )}
-
     </form>
   );
 };
