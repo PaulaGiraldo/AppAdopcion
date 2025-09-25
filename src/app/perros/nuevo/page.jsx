@@ -1,6 +1,6 @@
 'use client';
 
-import PerroForm from '../components/PerroForm';
+import PerroForm from '../_components/PerroForm';
 
 export default function NuevoPerroPage() {
 

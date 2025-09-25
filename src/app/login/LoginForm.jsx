@@ -129,7 +129,7 @@ const LoginForm = () => {
                                 disabled={loading}
                                 className={`text-xl w-40 py-3 px-6 rounded-full transition duration-300 ${loading
                                     ? 'bg-gray-400 text-white cursor-not-allowed'
-                                    : 'bg-[#6AB9F7] text-[#2B2A55] hover:bg-[#2B2A55] hover:text-white'
+                                    : 'bg-[#6AB9F7] text-[#2B2A55] hover:bg-[#2B2A55] hover:text-white cursor-pointer'
                                     }`}
                             >
                                 {loading ? 'Cargando...' : 'Ingresar'}
@@ -142,7 +142,7 @@ const LoginForm = () => {
             </div >
             <div className="text-lg text-[#2B2A55] pt-15 border-b-2 border-[#2B2A55] pb-3 w-full">Entrar con</div>
             <button
-                className="text-xl w-70 border-2 border-solid border-[#6AB9F7] text-[#2B2A55] py-3 px-6 rounded-full hover:border-[#2B2A55] transition duration-300 mt-6"
+                className="text-xl w-70 border-2 border-solid border-[#6AB9F7] text-[#2B2A55] py-3 px-6 rounded-full hover:border-[#2B2A55] transition duration-300 mt-6 cursor-pointer"
             >
                 Continúa con Google
             </button>

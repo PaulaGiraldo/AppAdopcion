@@ -90,7 +90,7 @@ export default function PanelCard({
           <button
             type="button"
             onClick={onImageClick}
-            className="rounded-2xl overflow-hidden border border-black/10 focus:outline-none focus:ring-2 focus:ring-[#6AB9F7] w-full"
+            className="rounded-2xl overflow-hidden border border-black/10 focus:outline-none focus:ring-2 focus:ring-[#6AB9F7] w-full cursor-pointer"
             title={title}
           >
             {Img}

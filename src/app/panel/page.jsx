@@ -16,7 +16,7 @@ const PillBtn = ({ children, onClick, active, className = '' }) => (
         onClick={onClick}
         type="button"
         className={[
-            'px-4 py-2 rounded-full border transition text-sm font-medium',
+            'px-4 py-2 rounded-full border transition text-sm font-medium cursor-pointer',
             active
                 ? 'bg-[#CFE5FF] border-[#B6D8FF] text-[#2B2A55]'
                 : 'bg-white border-[#B6D8FF] text-[#2B2A55] hover:bg-[#F5FAFF]',
@@ -116,7 +116,7 @@ export default function PanelPage() {
                 <h1 className="text-xl font-semibold text-[#2B2A55] mb-3">Debes iniciar sesión</h1>
                 <button
                     onClick={() => router.push('/login')}
-                    className="rounded-full bg-[#6AB9F7] text-[#2B2A55] px-5 py-2 font-semibold hover:bg-[#2B2A55] hover:text-white transition"
+                    className="rounded-full bg-[#6AB9F7] text-[#2B2A55] px-5 py-2 font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer"
                 >
                     Ir a iniciar sesión
                 </button>
@@ -137,8 +137,8 @@ export default function PanelPage() {
                 <div className="relative">
                     <PillBtn onClick={() => setShowFilter((s) => !s)}>Filtrar</PillBtn>
                     {showFilter && (
-                        <div className="absolute right-0 mt-2 z-10 bg-white border border-[#B6D8FF] rounded-xl p-3 shadow">
-                            <div className="flex gap-2">
+                        <div className="absolute right-0 mt-2 z-10 bg-white border border-[#B6D8FF] rounded-xl p-3 shadow ">
+                            <div className="flex gap-2 ">
                                 <PillBtn active={species === 'todos'} onClick={() => { setSpecies('todos'); setShowFilter(false); }}>
                                     Todos
                                 </PillBtn>
@@ -167,13 +167,13 @@ export default function PanelPage() {
                     {showAddMenu && (
                         <div className="absolute right-0 mt-2 z-10 bg-white border border-[#B6D8FF] rounded-xl p-2 shadow">
                             <button
-                                className="block w-full text-left px-4 py-2 rounded-lg hover:bg-[#F5FAFF]"
+                                className="block w-full text-left px-4 py-2 rounded-lg hover:bg-[#F5FAFF] cursor-pointer"
                                 onClick={() => router.push('/perros/nuevo')}
                             >
                                 Perro
                             </button>
                             <button
-                                className="block w-full text-left px-4 py-2 rounded-lg hover:bg-[#F5FAFF]"
+                                className="block w-full text-left px-4 py-2 rounded-lg hover:bg-[#F5FAFF] cursor-pointer"
                                 onClick={() => router.push('/gatos/nuevo')}
                             >
                                 Gato
@@ -187,7 +187,7 @@ export default function PanelPage() {
             {loading ? (
                 <div className="text-sm text-[#2B2A55] py-6">Cargando…</div>
             ) : pets.length === 0 ? (
-                <div className="text-sm text-[#2B2A55] py-6">No hay animales para mostrar.</div>
+                <div className="text-sm text-[#2B2A55] py-6">No hay mascotas para mostrar.</div>
             ) : (
                 <section className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
                     {pets.map((p) => {

@@ -169,7 +169,7 @@ export default function ResponsablePage() {
 
           <div className="mt-5 sm:mt-6 flex justify-end">
             <button
-              className="rounded-full bg-[#6AB9F7] text-[#2B2A55] px-4 sm:px-5 py-2 text-sm font-semibold hover:bg-[#2B2A55] hover:text-white transition"
+              className="rounded-full bg-[#6AB9F7] text-[#2B2A55] px-4 sm:px-5 py-2 text-sm font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer"
               onClick={() => alert('¡Gracias por tu interés!')}
             >
               Manifestar interés

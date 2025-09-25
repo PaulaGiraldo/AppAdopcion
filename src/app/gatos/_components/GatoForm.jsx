@@ -291,7 +291,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               <button
                 type="button"
                 onClick={() => fileInputRef.current.click()}
-                className="bg-[#6AB9F7] text-[#2B2A55] w-10 h-10 rounded-full flex items-center justify-center shadow-md hover:bg-[#2B2A55] hover:text-white transition mt-2"
+                className="bg-[#6AB9F7] text-[#2B2A55] w-10 h-10 rounded-full flex items-center justify-center shadow-md hover:bg-[#2B2A55] hover:text-white transition mt-2 cursor-pointer"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                   <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
@@ -301,7 +301,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
             {fieldErrors.imagenes && <p className="text-sm text-red-500 mt-1">{fieldErrors.imagenes}</p>}
           </div>
 
-          <div className="border border-[#FFE68E] border-[3px] bg-[#FFE68E] rounded-lg p-6 space-y-6">
+          <div className="border-2 border-[#FFE68E] rounded-lg p-6 space-y-6">
             <div>
               <p className="text-md font-medium text-[#2B2A55] mb-2">Mi historia</p>
               <textarea
@@ -329,7 +329,6 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               ]}
               error={fieldErrors.sexo}
               disabled={modo === 'ver'}
-              bgcolor={"#FFE68E"}
             />
 
             <FloatingLabelSelect
@@ -345,7 +344,6 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               ]}
               error={fieldErrors.tamano}
               disabled={modo === 'ver'}
-              bgcolor={"#FFE68E"}
             />
 
             <LabelDateInput
@@ -357,7 +355,6 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               error={fieldErrors.nacimiento}
               minAge={0}
               maxAge={29}
-              bgcolor={"#FFE68E"}
               disabled={modo === 'ver'}
             />
 
@@ -373,7 +370,6 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               ]}
               error={fieldErrors.condicion}
               disabled={modo === 'ver'}
-              bgcolor={"#FFE68E"}
             />
 
             <FloatingLabelInput
@@ -383,7 +379,6 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               onChange={handleChange}
               error={fieldErrors.descripcionCondicion}
               disabled={modo === 'ver'}
-              bgcolor={"#FFE68E"}
             />
           </div>
         </div>
@@ -437,7 +432,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         <div className="flex justify-center mt-6">
           <button
             type="submit"
-            className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition"
+            className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer"
           >
             Guardar
           </button>

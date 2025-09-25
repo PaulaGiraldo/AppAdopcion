@@ -71,7 +71,7 @@ const LabelDateInput = ({
         max={formatDate(maxDate)}
         required={required}
         disabled={disabled}
-        className={`w-full px-4 py-2 border rounded-full transition focus:outline-none
+        className={`w-full px-4 py-2 border rounded-full transition focus:outline-none cursor-pointer
           ${error ? 'border-red-500 ring-2 ring-red-300' : 'border-[#2B2A55] focus:ring-2 focus:ring-[#2B2A55] hover:ring-2 hover:ring-[#2B2A55]'}`}
       />
       {error && (

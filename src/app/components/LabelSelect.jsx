@@ -5,7 +5,7 @@ import React, { useState, useRef, useCallback } from 'react';
 const FloatingLabelSelect = ({
     label,
     name,
-    value,
+    value = '',
     onChange,
     options = [],
     required = false,

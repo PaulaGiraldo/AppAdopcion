@@ -63,7 +63,7 @@ export default function ImageCarousel({ images= [], onDelete, disabled = false }
       {onDelete && !disabled && images.length > 0 && (
         <button
           onClick={() => onDelete(current)}
-          className="absolute top-2 right-2 bg-gray-400 text-white w-8 h-8 rounded-full text-sm hover:bg-[#DD944A] transition"
+          className="absolute top-2 right-2 bg-gray-400 text-white w-8 h-8 rounded-full text-sm hover:bg-[#DD944A] transition cursor-pointer"
         >
           ×
         </button>

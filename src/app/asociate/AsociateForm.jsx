@@ -113,7 +113,7 @@ const AsociateForm = () => {
                                 disabled={loading}
                                 className={`text-xl w-40 py-3 px-6 rounded-full transition duration-300 ${loading
                                     ? 'bg-gray-400 text-white cursor-not-allowed'
-                                    : 'bg-[#6AB9F7] text-[#2B2A55] hover:bg-[#2B2A55] hover:text-white'
+                                    : 'bg-[#6AB9F7] text-[#2B2A55] hover:bg-[#2B2A55] hover:text-white cursor-pointer'
                                     }`}
                             >
                                 {loading ? 'Cargando...' : 'Enviar'}

@@ -1,6 +1,6 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import PerroForm from '../../components/PerroForm';
+import PerroForm from '../../_components/PerroForm';
 import { serializeFirestore } from '@/lib/firestore/serialize';
 
 export default async function EditarPerroPage({ params }) {

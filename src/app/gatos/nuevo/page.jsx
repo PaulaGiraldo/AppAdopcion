@@ -1,6 +1,6 @@
 'use client';
 
-import GatoForm from '../components/GatoForm';
+import GatoForm from '../_components/GatoForm';
 
 export default function NuevoGatoPage() {
 

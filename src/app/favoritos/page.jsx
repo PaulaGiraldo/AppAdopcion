@@ -103,7 +103,7 @@ export default function FavoritosPage() {
         </p>
         <button
           onClick={() => router.push('/login')}
-          className="rounded-full bg-[#6AB9F7] text-[#2B2A55] px-5 py-2 font-semibold hover:bg-[#2B2A55] hover:text-white transition"
+          className="rounded-full bg-[#6AB9F7] text-[#2B2A55] px-5 py-2 font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer"
         >
           Ir a iniciar sesión
         </button>

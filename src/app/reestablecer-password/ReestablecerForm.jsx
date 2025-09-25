@@ -61,7 +61,7 @@ export default function PasswordReset() {
                 />
                 <button
                     type="submit"
-                    className="w-full py-3 px-6 bg-[#6AB9F7] text-[#2B2A55] rounded-full hover:bg-[#2B2A55] hover:text-white transition duration-300"
+                    className="w-full py-3 px-6 bg-[#6AB9F7] text-[#2B2A55] rounded-full hover:bg-[#2B2A55] hover:text-white transition duration-300 cursor-pointer"
                 >
                     Enviar enlace
                 </button>

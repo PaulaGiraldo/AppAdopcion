@@ -30,7 +30,7 @@ function Chip({ active, onClick, children }) {
             onClick={onClick}
             className={[
                 'px-3 py-1.5 rounded-full border text-sm',
-                active ? 'bg-[#DD944A] text-white border-[#DD944A]' : 'bg-white text-[#2B2A55] border-[#E5E7EB]',
+                active ? 'bg-[#DD944A] text-white border-[#DD944A]' : 'bg-white text-[#2B2A55] border-[#E5E7EB] cursor-pointer',
                 'hover:shadow transition',
             ].join(' ')}
         >

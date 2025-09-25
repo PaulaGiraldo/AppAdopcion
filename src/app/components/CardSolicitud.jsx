@@ -40,7 +40,7 @@ export default function CardSolicitud({
       <div className="flex gap-2">
         <button
           onClick={onVerMas}
-          className="bg-[#6AB9F7] hover:bg-[#2B2A55] text-[#2B2A55] hover:text-white px-4 py-2 text-sm rounded-full transition"
+          className="bg-[#6AB9F7] hover:bg-[#2B2A55] text-[#2B2A55] hover:text-white px-4 py-2 text-sm rounded-full transition cursor-pointer"
         >
           Ver más
         </button>
@@ -48,7 +48,7 @@ export default function CardSolicitud({
         {onAprobar && (
           <button
             onClick={onAprobar}
-            className="bg-[#6AB9F7] hover:bg-[#2B2A55] text-[#2B2A55] hover:text-white px-4 py-2 text-sm rounded-full transition"
+            className="bg-[#6AB9F7] hover:bg-[#2B2A55] text-[#2B2A55] hover:text-white px-4 py-2 text-sm rounded-full transition cursor-pointer"
           >
             Aprobar
           </button>

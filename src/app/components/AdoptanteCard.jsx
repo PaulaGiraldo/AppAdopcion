@@ -207,7 +207,7 @@ export default function AdoptanteCard({
             <button
               type="submit"
               disabled={saving}
-              className="w-full md:w-auto rounded-full bg-[#FFE68E] text-[#1F1F44] px-5 py-2 font-semibold hover:opacity-90 disabled:opacity-60 transition"
+              className="w-full md:w-auto rounded-full bg-[#FFE68E] text-[#1F1F44] px-5 py-2 font-semibold hover:opacity-90 disabled:opacity-60 transition cursor-pointer"
             >
               {saving ? 'Guardando…' : 'Guardar cambios'}
             </button>
@@ -215,7 +215,7 @@ export default function AdoptanteCard({
             <button
               type="button"
               onClick={startEdit}
-              className="w-full md:w-auto rounded-full bg-[#FFE68E] text-[#1F1F44] px-5 py-2 font-semibold hover:opacity-90 transition"
+              className="w-full md:w-auto rounded-full bg-[#FFE68E] text-[#1F1F44] px-5 py-2 font-semibold hover:opacity-90 transition cursor-pointer"
             >
               Editar adoptante
             </button>

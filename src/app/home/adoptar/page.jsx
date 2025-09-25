@@ -146,7 +146,7 @@ export default function HomePublicPage() {
                                 //TODO filtrar por zona: router.push(`/mascotas?zona=${zona}`)
                                 router.push('/mascotas');
                             }}
-                            className="w-full rounded-full bg-[#FFE68E] text-[#2B2A55] px-6 py-3 font-semibold hover:bg-[#2B2A55] hover:text-white transition"
+                            className="w-full rounded-full bg-[#FFE68E] text-[#2B2A55] px-6 py-3 font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer"
                         >
                             Buscar
                         </button>

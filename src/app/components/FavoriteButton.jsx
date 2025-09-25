@@ -25,7 +25,7 @@ export default function FavoriteHeart({
       className={[
         'inline-flex items-center justify-center',
         'w-8 h-8 p-1.5 rounded-full bg-white/90 hover:bg-white shadow',
-        'transition focus:outline-none focus:ring-2 focus:ring-[#6AB9F7]',
+        'transition focus:outline-none focus:ring-2 focus:ring-[#6AB9F7] cursor-pointer',
         className,
       ].join(' ')}
     >

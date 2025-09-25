@@ -35,7 +35,7 @@ const RatingSelector = ({
               onMouseEnter={() => !disabled && setHovered(num)}
               onMouseLeave={() => !disabled && setHovered(null)}
               disabled={disabled}
-              className={`w-7 h-7 rounded-full border text-sm font-medium flex items-center justify-center
+              className={`w-7 h-7 rounded-full border text-sm font-medium flex items-center justify-center cursor-pointer
                  ${value >= num || (hovered && hovered >= num)
                   ? 'bg-[#6AB9F7] text-white border-[#2B2A55]'
                   : 'bg-white border-[#6AB9F7] text-[#2B2A55]'

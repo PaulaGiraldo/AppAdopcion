@@ -13,9 +13,12 @@
     "firebase": "^11.6.0",
     "framer-motion": "^12.9.2",
     "next": "15.3.0",
+    "nodemailer": "^7.0.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-select": "^5.10.1"
+    "react-select": "^5.10.1",
+    "resend": "^6.1.0",
+    "uuid": "^13.0.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

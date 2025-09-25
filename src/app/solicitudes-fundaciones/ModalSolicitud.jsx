@@ -30,7 +30,7 @@ export default function ModalSolicitud({ isOpen, onClose, data, onAceptar, onRec
           >
             <button
               onClick={onClose}
-              className="absolute top-4 right-4 text-2xl text-gray-600 hover:text-red-500"
+              className="absolute top-4 right-4 text-2xl text-gray-600 hover:text-red-500 cursor-pointer"
             >
               &times;
             </button>
@@ -64,13 +64,13 @@ export default function ModalSolicitud({ isOpen, onClose, data, onAceptar, onRec
             <div className="mt-6 flex justify-end gap-4">
               <button
                 onClick={onRechazar}
-                className="bg-red-500 text-white py-2 px-4 rounded-full hover:bg-red-600 transition"
+                className="bg-red-500 text-white py-2 px-4 rounded-full hover:bg-red-600 transition cursor-pointer"
               >
                 Rechazar
               </button>
               <button
                 onClick={onAceptar}
-                className="bg-green-500 text-white py-2 px-4 rounded-full hover:bg-green-600 transition"
+                className="bg-green-500 text-white py-2 px-4 rounded-full hover:bg-green-600 transition cursor-pointer"
               >
                 Aceptar
               </button>

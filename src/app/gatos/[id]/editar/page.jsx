@@ -1,6 +1,6 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../../../../lib/firebase/config';
-import GatoForm from '../../components/GatoForm';
+import GatoForm from '../../_components/GatoForm';
 import { serializeFirestore } from '@/lib/firestore/serialize';
 
 export default async function EditarGatoPage({ params }) {
