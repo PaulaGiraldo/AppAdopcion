@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 
-export default function NavbarDrawer() {
+export default function NavbarDrawer({color}) {
     const [isOpen, setIsOpen] = useState(false);
+    const bgColor = color || '#2B2A55';
 
     return (
         <>
@@ -14,7 +15,8 @@ export default function NavbarDrawer() {
                 {[1, 2, 3].map((i) => (
                     <div
                         key={i}
-                        className="w-10 h-2 bg-[#2B2A55] rounded-full group-hover:bg-[#6AB9F7] transition"
+                        className="w-10 h-2 rounded-full group-hover:bg-[#6AB9F7] transition"
+                        style={{ backgroundColor: bgColor }}
                     />
                 ))}
             </button>
@@ -27,7 +29,7 @@ export default function NavbarDrawer() {
                         animate={{ x: 0 }}
                         exit={{ x: '-100%' }}
                         transition={{ type: 'tween', duration: 0.3 }}
-                        className="fixed top-0 left-0 h-dvh w-full md:w-1/4 bg-[#FFE68E] z-60 flex flex-col items-center justify-center pt-24 px-6"
+                        className="fixed top-0 left-0 h-dvh w-full md:w-1/4 bg-[#FFE68E] z-[60] flex flex-col items-center justify-center pt-24 px-6"
                     >
 
                         <button onClick={() => setIsOpen(false)} aria-label="Cerrar menú de navegación" className="absolute top-6 right-6 z-[100] text-3xl font-bold text-[#2B2A55] hover:text-[#6AB9F7] cursor-pointer">
@@ -37,11 +39,11 @@ export default function NavbarDrawer() {
 
                         <nav className="space-y-16 text-2xl md:text-3xl text-[#2B2A55] mt-8 w-full text-left">
                             {[
-                                'Adoptar',
+                                <Link href="/home/adoptar" className="text-[#2B2A55] hover:text-[#6AB9F7]">Adoptar</Link>,
                                 'Publica un animal',
-                                <Link href="/asociate" className="text-[#2B2A55] hover:text-[#6AB9F7]">Asociate con nosotros</Link>,
-                                'Comentarios o sugerencias',
-                                'Sobre nosotros',
+                                <Link href="/asociate" className="text-[#2B2A55] hover:text-[#6AB9F7]">Asóciate con nosotros</Link>,
+                                <Link href="/comentarios" className="text-[#2B2A55] hover:text-[#6AB9F7]">Comentarios o sugerencias</Link>,
+                                <Link href="/sobre-nosotros" className="text-[#2B2A55] hover:text-[#6AB9F7]">Sobre nosotros</Link>,
                             ].map((texto, idx) => (
                                 <div
                                     key={idx}
