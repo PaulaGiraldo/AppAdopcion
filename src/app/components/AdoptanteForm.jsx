@@ -8,6 +8,7 @@ import {
   collection, query, where, getDocs, limit, Timestamp
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { trackAdopcion } from '@/lib/analytics';
 import LabelDateInput from '@/app/components/LabelDateInput';
 import FloatingLabelInput from '@/app/components/LabelInput';
 
@@ -41,7 +42,7 @@ export default function AdoptanteForm({
     (async () => {
       setLoading(true);
       try {
-        // 1) directo
+        
         const ref = doc(db, 'adopciones', String(petId));
         const snap = await getDoc(ref);
         let data = null;

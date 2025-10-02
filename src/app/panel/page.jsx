@@ -205,7 +205,7 @@ export default function PanelPage() {
                                 titleHref={`${base}/${p.id}`} 
                                 imageHref={`${base}/${p.id}`} 
                                 pillText={`Estado: ${estadoTx}`}
-                                pillHref="/adopcion" 
+                                pillHref={`/panel/${p.id}/responsable`} 
                                 metaLeft={`Publicación: ${fmtDate(p.fechaCreacion)}`}
                                 metaRight={pubTx}
                                 highlightRight={urgent}

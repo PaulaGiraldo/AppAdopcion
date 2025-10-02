@@ -1,11 +1,7 @@
-'use client';
 
-import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-
-export default function ExitoComentarioPage() {
-  const sp = useSearchParams();
-  const radicado = sp.get('radicado');
+export default function Page({ searchParams }) {
+  const raw = searchParams?.radicado;
+  const radicado = Array.isArray(raw) ? raw[0] : raw ?? null;
 
   return (
     <main className="max-w-4xl mx-auto px-4 md:px-6 py-8">
@@ -25,24 +21,24 @@ export default function ExitoComentarioPage() {
         </div>
 
         <div className="mt-10 flex flex-col md:flex-row gap-4 justify-center">
-          <Link
+          <a
             href="/comentarios#respuestas"
             className="inline-block text-center rounded-full bg-[#6AB9F7] text-[#2B2A55] px-6 py-3 font-semibold hover:bg-[#B6D8FF] transition"
           >
             Tiempos de respuesta
-          </Link>
-          <Link
+          </a>
+          <a
             href="/comentarios#aviso"
             className="inline-block text-center rounded-full bg-[#6AB9F7] text-[#2B2A55] px-6 py-3 font-semibold hover:bg-[#B6D8FF] transition"
           >
             Aviso de alcance
-          </Link>
-          <Link
+          </a>
+          <a
             href="/comentarios/nuevo"
             className="inline-block text-center rounded-full bg-[#FFE68E] text-[#2B2A55] px-6 py-3 font-semibold hover:bg-[#f7d86a] transition"
           >
             Diligenciar otro
-          </Link>
+          </a>
         </div>
       </section>
     </main>

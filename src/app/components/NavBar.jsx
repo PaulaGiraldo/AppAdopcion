@@ -29,7 +29,7 @@ export default function NavbarDrawer({color}) {
                         animate={{ x: 0 }}
                         exit={{ x: '-100%' }}
                         transition={{ type: 'tween', duration: 0.3 }}
-                        className="fixed top-0 left-0 h-dvh w-full md:w-1/4 bg-[#FFE68E] z-[60] flex flex-col items-center justify-center pt-24 px-6"
+                        className="fixed top-0 left-0 h-dvh w-full md:w-1/3 bg-[#FFE68E] z-[60] flex flex-col items-center justify-center pt-24 px-6"
                     >
 
                         <button onClick={() => setIsOpen(false)} aria-label="Cerrar menú de navegación" className="absolute top-6 right-6 z-[100] text-3xl font-bold text-[#2B2A55] hover:text-[#6AB9F7] cursor-pointer">
@@ -37,7 +37,7 @@ export default function NavbarDrawer({color}) {
                         </button>
 
 
-                        <nav className="space-y-16 text-2xl md:text-3xl text-[#2B2A55] mt-8 w-full text-left">
+                        <nav className="space-y-16 md:space-y-10 text-2xl md:text-xl text-[#2B2A55] mt-8 w-full text-left">
                             {[
                                 <Link href="/home/adoptar" className="text-[#2B2A55] hover:text-[#6AB9F7]">Adoptar</Link>,
                                 'Publica un animal',

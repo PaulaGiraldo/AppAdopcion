@@ -3,8 +3,8 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <section className="relative min-h-[calc(100dvh-80px)] bg-[url('/bluespots.svg')] bg-cover bg-center">
-      <div className="mx-auto max-w-6xl px-4 py-10 grid gap-8 items-center text-white md:[grid-template-columns:1.1fr_0.9fr]">
+    <section className="relative min-h-[calc(100dvh)] -mt-20 bg-[url('/bluespots.svg')] bg-cover bg-center">
+      <div className="mx-auto max-w-6xl px-4 py-10 pt-30 grid gap-8 items-center text-white md:[grid-template-columns:1.1fr_0.9fr]">
         {/* Columna izquierda: logo grande + copy + CTA */}
         <div className="max-w-md">
           <Image
