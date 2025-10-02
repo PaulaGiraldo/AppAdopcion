@@ -57,7 +57,7 @@ export default function ImageCarousel({ images= [], onDelete, disabled = false }
         key={src} 
         src={src}
         alt={hasImages ? `Imagen ${current + 1}` : 'Sin imágenes'}
-        className="w-full h-full object-contain border border-[#DD944A] border-[3px] transition-all duration-500"
+        className="w-full h-full object-contain transition-all duration-500"
       />
 
       {onDelete && !disabled && images.length > 0 && (
