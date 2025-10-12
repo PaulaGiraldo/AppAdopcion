@@ -384,46 +384,67 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         </div>
 
         {/* Columna derecha */}
-        <div className="md:w-1/2 mt-10 md:mt-0 border border-[#FFE68E] border-[3px] rounded-lg p-6 space-y-6">
-          <p className="text-lg font-medium text-[#2B2A55] mb-4">Personalidad</p>
-          {rasgosPersonalidad.map(({ name, label }) => (
-            <RatingSelector
-              key={name}
-              pregunta={label}
-              name={name}
-              value={formData.personalidad[name] || 0}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  personalidad: {
-                    ...prev.personalidad,
-                    [e.target.name]: parseInt(e.target.value),
-                  },
-                }))
-              }
-              disabled={modo === 'ver'}
-            />
-          ))}
+        <div className="md:w-1/2 mt-10 md:mt-0 border border-[#FFE68E] border-[3px] rounded-lg p-6 space-y-8">
+          {/* Bloque: Personalidad */}
+          <section>
+            <p className="text-lg font-semibold text-[#2B2A55]">Personalidad</p>
 
-          <p className="text-lg font-medium text-[#2B2A55] mt-8 mb-4">Bueno con</p>
-          {camposCompatibilidad.map(({ name, label }) => (
-            <RatingSelector
-              key={name}
-              pregunta={label}
-              name={name}
-              value={formData.compatibilidad[name] || 0}
-              onChange={(e) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  compatibilidad: {
-                    ...prev.compatibilidad,
-                    [e.target.name]: parseInt(e.target.value),
-                  },
-                }))
-              }
-              disabled={modo === 'ver'}
-            />
-          ))}
+            {/* Contenedor con sangría y barra */}
+            <div className="mt-2 border-l-4 border-[#FFE68E] pl-4 md:pl-6 bg-[#FFF8DC]/30 rounded-r-lg py-3 space-y-4">
+              {rasgosPersonalidad.map(({ name, label }) => (
+                <div key={name} className="space-y-1">
+                  
+                  <RatingSelector
+                    pregunta={label}
+                    name={name}
+                    value={formData.personalidad[name] || 0}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        personalidad: {
+                          ...prev.personalidad,
+                          [e.target.name]: parseInt(e.target.value),
+                        },
+                      }))
+                    }
+                    disabled={modo === 'ver'}
+                  />
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Separador visual entre bloques */}
+          <hr className="border-dashed border-[#FFE68E]" />
+
+          {/* Bloque: Bueno con */}
+          <section>
+            <p className="text-lg font-semibold text-[#2B2A55]">Bueno con</p>
+
+            {/* Contenedor con sangría y barra */}
+            <div className="mt-2 border-l-4 border-[#FFE68E] pl-4 md:pl-6 bg-[#FFF8DC]/30 rounded-r-lg py-3 space-y-4">
+              {camposCompatibilidad.map(({ name, label }) => (
+                <div key={name} className="space-y-1">
+                  
+                  <RatingSelector
+                    pregunta={label}
+                    name={name}
+                    value={formData.compatibilidad[name] || 0}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        compatibilidad: {
+                          ...prev.compatibilidad,
+                          [e.target.name]: parseInt(e.target.value),
+                        },
+                      }))
+                    }
+                    disabled={modo === 'ver'}
+                  />
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
       </div>
       {success && <p className="text-green-600 text-center mt-4">{success}</p>}

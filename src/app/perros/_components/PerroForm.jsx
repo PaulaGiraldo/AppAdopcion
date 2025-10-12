@@ -194,251 +194,272 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
 
       const urgencia = computeUrgency({
         condicion: formData.condicion,
-        nacimiento: formData.nacimiento,        
+        nacimiento: formData.nacimiento,
         responsableDenorm,
       });
 
-    const responsableRef = perfilRef;
+      const responsableRef = perfilRef;
 
-    const mascotaInfo = {
-      nombre: formData.nombre,
-      sexo: formData.sexo,
-      tamano: formData.tamano,
-      nacimiento: nacimientoTS,
-      condicion: formData.condicion,
-      descripcionCondicion: formData.descripcionCondicion,
-      historia: formData.historia,
-      imagenes: imageUrls,
-      personalidad: formData.personalidad,
-      compatibilidad: formData.compatibilidad,
-      uidResponsable: user.uid,
-      responsableRef,
-      responsableDenorm,
-      urgencia,
-      tipo: 'perro',
-      estado: 'en adopcion',
-      fechaActualizacion: serverTimestamp(),
-    };
+      const mascotaInfo = {
+        nombre: formData.nombre,
+        sexo: formData.sexo,
+        tamano: formData.tamano,
+        nacimiento: nacimientoTS,
+        condicion: formData.condicion,
+        descripcionCondicion: formData.descripcionCondicion,
+        historia: formData.historia,
+        imagenes: imageUrls,
+        personalidad: formData.personalidad,
+        compatibilidad: formData.compatibilidad,
+        uidResponsable: user.uid,
+        responsableRef,
+        responsableDenorm,
+        urgencia,
+        tipo: 'perro',
+        estado: 'en adopcion',
+        fechaActualizacion: serverTimestamp(),
+      };
 
-    if (modo === 'editar' && mascotaData?.id) {
-      await updateDoc(doc(db, 'mascotas', mascotaData.id), mascotaInfo);
-    } else {
-      const user = auth.currentUser;
-      await addDoc(collection(db, 'mascotas'), {
-        ...mascotaInfo,
-        fechaCreacion: serverTimestamp(),
-      });
+      if (modo === 'editar' && mascotaData?.id) {
+        await updateDoc(doc(db, 'mascotas', mascotaData.id), mascotaInfo);
+      } else {
+        const user = auth.currentUser;
+        await addDoc(collection(db, 'mascotas'), {
+          ...mascotaInfo,
+          fechaCreacion: serverTimestamp(),
+        });
+      }
+
+      setSuccess('Datos guardados correctamente');
+      if (onSuccess) onSuccess();
+    } catch (err) {
+      console.error(err);
+      setError('Error al guardar los datos');
     }
+  };
 
-    setSuccess('Datos guardados correctamente');
-    if (onSuccess) onSuccess();
-  } catch (err) {
-    console.error(err);
-    setError('Error al guardar los datos');
-  }
-};
+  return (
 
-return (
+    <form onSubmit={handleSubmit} className="items-center px-4 w-[70vw] mx-auto">
 
-  <form onSubmit={handleSubmit} className="items-center px-4 w-[70vw] mx-auto">
-
-    <div className="flex flex-col md:flex-row gap-8 w-full pt-10">
-      {/* Columna izquierda */}
-      <div className="md:w-1/2 space-y-6">
-        <FloatingLabelInput
-          label="Nombre"
-          name="nombre"
-          value={formData.nombre}
-          onChange={handleChange}
-          error={fieldErrors.nombre}
-          disabled={modo === 'ver'}
-        />
-
-        <div>
-          <ImageCarousel
-            images={formData.imagenes.length > 0 ? formData.imagenes : [DEFAULT_PHOTO]}
-            onDelete={async (index) => {
-              const target = formData.imagenes?.[index];
-              if (!target) return;
-
-              if (target.src?.startsWith('blob:')) {
-                URL.revokeObjectURL(target.src);
-                setFormData(p => ({
-                  ...p,
-                  imagenes: p.imagenes.filter((_, i) => i !== index),
-                }));
-                return;
-              }
-
-              try {
-                const r = storageRef(storage, target.src);
-                await deleteObject(r);
-              } catch (e) {
-                console.warn('No se pudo borrar en Storage (se continúa de todos modos):', e?.code || e?.message || e);
-              } finally {
-                setFormData(p => ({
-                  ...p,
-                  imagenes: p.imagenes.filter((_, i) => i !== index),
-                }));
-              }
-            }}
+      <div className="flex flex-col md:flex-row gap-8 w-full pt-10">
+        {/* Columna izquierda */}
+        <div className="md:w-1/2 space-y-6">
+          <FloatingLabelInput
+            label="Nombre"
+            name="nombre"
+            value={formData.nombre}
+            onChange={handleChange}
+            error={fieldErrors.nombre}
             disabled={modo === 'ver'}
-
           />
-          <input type="file" ref={fileInputRef} onChange={handleImageChange} className="hidden" multiple accept="image/*" />
-          {modo !== 'ver' && (
-            <button
-              type="button"
-              onClick={() => fileInputRef.current.click()}
-              className="bg-[#6AB9F7] text-[#2B2A55] w-10 h-10 rounded-full flex items-center justify-center shadow-md hover:bg-[#2B2A55] hover:text-white transition mt-2 cursor-pointer"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
-              </svg>
-            </button>
-          )}
-          {fieldErrors.imagenes && <p className="text-sm text-red-500 mt-1">{fieldErrors.imagenes}</p>}
 
-
-        </div>
-
-        <div className="border-2 border-[#FFE68E] rounded-lg p-6 space-y-6">
           <div>
-            <p className="text-md font-medium text-[#2B2A55] mb-2">Mi historia</p>
-            <textarea
-              name="historia"
-              value={formData.historia}
-              onChange={handleChange}
-              maxLength={1500}
-              className="w-full rounded-lg border border-[#FFE68E] resize-none text-sm text-[#2B2A55] focus:ring-2 focus:ring-[#FFE68E] hover:ring-2 hover:ring-[#FFE68E]"
-              rows={8}
-              placeholder="Hola, soy..."
+            <ImageCarousel
+              images={formData.imagenes.length > 0 ? formData.imagenes : [DEFAULT_PHOTO]}
+              onDelete={async (index) => {
+                const target = formData.imagenes?.[index];
+                if (!target) return;
+
+                if (target.src?.startsWith('blob:')) {
+                  URL.revokeObjectURL(target.src);
+                  setFormData(p => ({
+                    ...p,
+                    imagenes: p.imagenes.filter((_, i) => i !== index),
+                  }));
+                  return;
+                }
+
+                try {
+                  const r = storageRef(storage, target.src);
+                  await deleteObject(r);
+                } catch (e) {
+                  console.warn('No se pudo borrar en Storage (se continúa de todos modos):', e?.code || e?.message || e);
+                } finally {
+                  setFormData(p => ({
+                    ...p,
+                    imagenes: p.imagenes.filter((_, i) => i !== index),
+                  }));
+                }
+              }}
               disabled={modo === 'ver'}
-            ></textarea>
-            <div className="text-xs text-right text-gray-500">{formData.historia.length}/1500</div>
-            {fieldErrors.historia && <p className="text-sm text-red-500 mt-1">{fieldErrors.historia}</p>}
+
+            />
+            <input type="file" ref={fileInputRef} onChange={handleImageChange} className="hidden" multiple accept="image/*" />
+            {modo !== 'ver' && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current.click()}
+                className="bg-[#6AB9F7] text-[#2B2A55] w-10 h-10 rounded-full flex items-center justify-center shadow-md hover:bg-[#2B2A55] hover:text-white transition mt-2 cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
+                </svg>
+              </button>
+            )}
+            {fieldErrors.imagenes && <p className="text-sm text-red-500 mt-1">{fieldErrors.imagenes}</p>}
+
 
           </div>
 
-          <FloatingLabelSelect
-            label="Sexo *"
-            name="sexo"
-            value={formData.sexo}
-            onChange={handleChange}
-            options={[
-              { value: 'macho', label: 'Macho' },
-              { value: 'hembra', label: 'Hembra' },
-            ]}
-            error={fieldErrors.sexo}
-            disabled={modo === 'ver'}
-          />
+          <div className="border-2 border-[#FFE68E] rounded-lg p-6 space-y-6">
+            <div>
+              <p className="text-md font-medium text-[#2B2A55] mb-2">Mi historia</p>
+              <textarea
+                name="historia"
+                value={formData.historia}
+                onChange={handleChange}
+                maxLength={1500}
+                className="w-full rounded-lg border border-[#FFE68E] resize-none text-sm text-[#2B2A55] focus:ring-2 focus:ring-[#FFE68E] hover:ring-2 hover:ring-[#FFE68E]"
+                rows={8}
+                placeholder="Hola, soy..."
+                disabled={modo === 'ver'}
+              ></textarea>
+              <div className="text-xs text-right text-gray-500">{formData.historia.length}/1500</div>
+              {fieldErrors.historia && <p className="text-sm text-red-500 mt-1">{fieldErrors.historia}</p>}
 
-          <FloatingLabelSelect
-            label="Tamaño"
-            name="tamano"
-            value={formData.tamano}
-            onChange={handleChange}
-            options={[
-              { value: 'mini', label: 'Mini' },
-              { value: 'pequeño', label: 'Pequeño' },
-              { value: 'mediano', label: 'Mediano' },
-              { value: 'grande', label: 'Grande' },
-              { value: 'gigante', label: 'Gigante' },
-            ]}
-            error={fieldErrors.tamano}
-            disabled={modo === 'ver'}
-          />
+            </div>
 
-          <LabelDateInput
-            type="date"
-            name="nacimiento"
-            label="Fecha de nacimiento *"
-            value={formData.nacimiento}
-            onChange={handleChange}
-            error={fieldErrors.nacimiento}
-            minAge={0}
-            maxAge={29}
-            disabled={modo === 'ver'}
-          />
+            <FloatingLabelSelect
+              label="Sexo *"
+              name="sexo"
+              value={formData.sexo}
+              onChange={handleChange}
+              options={[
+                { value: 'macho', label: 'Macho' },
+                { value: 'hembra', label: 'Hembra' },
+              ]}
+              error={fieldErrors.sexo}
+              disabled={modo === 'ver'}
+            />
 
-          <FloatingLabelSelect
-            label="Condición médica *"
-            name="condicion"
-            value={formData.condicion}
-            onChange={handleChange}
-            options={[
-              { value: 'sano', label: 'Sano' },
-              { value: 'en tratamiento', label: 'En tratamiento' },
-              { value: 'condición permanente', label: 'Condición permanente' },
-            ]}
-            error={fieldErrors.condicion}
-            disabled={modo === 'ver'}
-          />
+            <FloatingLabelSelect
+              label="Tamaño"
+              name="tamano"
+              value={formData.tamano}
+              onChange={handleChange}
+              options={[
+                { value: 'mini', label: 'Mini' },
+                { value: 'pequeño', label: 'Pequeño' },
+                { value: 'mediano', label: 'Mediano' },
+                { value: 'grande', label: 'Grande' },
+                { value: 'gigante', label: 'Gigante' },
+              ]}
+              error={fieldErrors.tamano}
+              disabled={modo === 'ver'}
+            />
 
-          <FloatingLabelInput
-            label="Describe la condición médica"
-            name="descripcionCondicion"
-            value={formData.descripcionCondicion}
-            onChange={handleChange}
-            error={fieldErrors.descripcionCondicion}
-            disabled={modo === 'ver'}
-          />
+            <LabelDateInput
+              type="date"
+              name="nacimiento"
+              label="Fecha de nacimiento *"
+              value={formData.nacimiento}
+              onChange={handleChange}
+              error={fieldErrors.nacimiento}
+              minAge={0}
+              maxAge={29}
+              disabled={modo === 'ver'}
+            />
+
+            <FloatingLabelSelect
+              label="Condición médica *"
+              name="condicion"
+              value={formData.condicion}
+              onChange={handleChange}
+              options={[
+                { value: 'sano', label: 'Sano' },
+                { value: 'en tratamiento', label: 'En tratamiento' },
+                { value: 'condición permanente', label: 'Condición permanente' },
+              ]}
+              error={fieldErrors.condicion}
+              disabled={modo === 'ver'}
+            />
+
+            <FloatingLabelInput
+              label="Describe la condición médica"
+              name="descripcionCondicion"
+              value={formData.descripcionCondicion}
+              onChange={handleChange}
+              error={fieldErrors.descripcionCondicion}
+              disabled={modo === 'ver'}
+            />
+          </div>
+
         </div>
 
-      </div>
+        {/* Columna derecha */}
+        <div className="md:w-1/2 mt-10 md:mt-0 border border-[#FFE68E] border-[3px] rounded-lg p-6 space-y-6">
+          {/* Bloque: Personalidad */}
+          <section>
+            <p className="text-lg font-medium text-[#2B2A55] mb-4">Personalidad</p>
+            {/* Contenedor con sangría y barra */}
+            <div className="mt-2 border-l-4 border-[#FFE68E] pl-4 md:pl-6 bg-[#FFF8DC]/30 rounded-r-lg py-3 space-y-4">
+              {rasgosPersonalidad.map(({ name, label }) => (
+                <div key={name} className="space-y-1">
+                  <RatingSelector
+                    key={name}
+                    pregunta={label}
+                    name={name}
+                    value={formData.personalidad[name] || 0}
+                    onChange={(e) => setFormData((prev) => ({
+                      ...prev,
+                      personalidad: {
+                        ...prev.personalidad,
+                        [e.target.name]: parseInt(e.target.value),
+                      },
+                    }))}
+                    disabled={modo === 'ver'}
+                  />
+                </div>
+              ))}
+            </div>
+          </section>
 
-      {/* Columna derecha */}
-      <div className="md:w-1/2 mt-10 md:mt-0 border border-[#FFE68E] border-[3px] rounded-lg p-6 space-y-6">
+          {/* Separador visual entre bloques */}
+          <hr className="border-dashed border-[#FFE68E]" />
 
-        <p className="text-lg font-medium text-[#2B2A55] mb-4">Personalidad</p>
-        {rasgosPersonalidad.map(({ name, label }) => (
-          <RatingSelector
-            key={name}
-            pregunta={label}
-            name={name}
-            value={formData.personalidad[name] || 0}
-            onChange={(e) => setFormData((prev) => ({
-              ...prev,
-              personalidad: {
-                ...prev.personalidad,
-                [e.target.name]: parseInt(e.target.value),
-              },
-            }))}
-            disabled={modo === 'ver'}
-          />
-        ))}
+          {/* Bloque: Bueno con */}
+          <section>
+            <p className="text-lg font-medium text-[#2B2A55] mt-8 mb-4">Bueno con</p>
+            {/* Contenedor con sangría y barra */}
+            <div className="mt-2 border-l-4 border-[#FFE68E] pl-4 md:pl-6 bg-[#FFF8DC]/30 rounded-r-lg py-3 space-y-4">
 
-        <p className="text-lg font-medium text-[#2B2A55] mt-8 mb-4">Bueno con</p>
-        {camposCompatibilidad.map(({ name, label }) => (
-          <RatingSelector
-            key={name}
-            pregunta={label}
-            name={name}
-            value={formData.compatibilidad[name] || 0}
-            onChange={(e) => setFormData((prev) => ({
-              ...prev,
-              compatibilidad: {
-                ...prev.compatibilidad,
-                [e.target.name]: parseInt(e.target.value),
-              },
-            }))}
-            disabled={modo === 'ver'}
-          />
-        ))}
-      </div>
-    </div>
-    {success && <p className="text-green-600 text-center mt-4">{success}</p>}
-    {error && <p className="text-red-500 text-center mt-4">{error}</p>}
-    {modo !== 'ver' && (
-      <div className="flex justify-center mt-6">
-        <button type="submit" className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer">
-          Guardar
-        </button>
-      </div>
-    )}
+              {camposCompatibilidad.map(({ name, label }) => (
+                <div key={name} className="space-y-1">
+                  <RatingSelector
+                    key={name}
+                    pregunta={label}
+                    name={name}
+                    value={formData.compatibilidad[name] || 0}
+                    onChange={(e) => setFormData((prev) => ({
+                      ...prev,
+                      compatibilidad: {
+                        ...prev.compatibilidad,
+                        [e.target.name]: parseInt(e.target.value),
+                      },
+                    }))}
+                    disabled={modo === 'ver'}
+                  />
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div >
+      {success && <p className="text-green-600 text-center mt-4">{success}</p>}
+      {error && <p className="text-red-500 text-center mt-4">{error}</p>}
+      {
+        modo !== 'ver' && (
+          <div className="flex justify-center mt-6">
+            <button type="submit" className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer">
+              Guardar
+            </button>
+          </div>
+        )
+      }
 
-  </form>
-);
+    </form >
+  );
 };
 
 export default PerroForm;
