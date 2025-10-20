@@ -236,10 +236,10 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="items-center px-4 w-[70vw] mx-auto">
-      <div className="flex flex-col md:flex-row gap-8 w-full pt-10">
+    <form onSubmit={handleSubmit} className="items-center  px-2 sm:px-4 lg:px-6 w-full max-w-7xl mx-auto">
+      <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 lg:gap-8 w-full pt-6 sm:pt-8 lg:pt-10">
         {/* Columna izquierda */}
-        <div className="md:w-1/2 space-y-6">
+        <div className="w-full lg:w-1/2 space-y-4 sm:space-y-6">
           <FloatingLabelInput
             label="Nombre"
             name="nombre"
@@ -291,7 +291,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               <button
                 type="button"
                 onClick={() => fileInputRef.current.click()}
-                className="bg-[#6AB9F7] text-[#2B2A55] w-10 h-10 rounded-full flex items-center justify-center shadow-md hover:bg-[#2B2A55] hover:text-white transition mt-2 cursor-pointer"
+                className="bg-[#6AB9F7] text-[#2B2A55] w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shadow-md hover:bg-[#2B2A55] hover:text-white transition mt-2 cursor-pointer"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                   <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
@@ -301,16 +301,16 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
             {fieldErrors.imagenes && <p className="text-sm text-red-500 mt-1">{fieldErrors.imagenes}</p>}
           </div>
 
-          <div className="border-2 border-[#FFE68E] rounded-lg p-6 space-y-6">
+          <div className="border-2 border-[#FFE68E] rounded-lg p-3 sm:p-4 lg:p-6 space-y-4 sm:space-y-6">
             <div>
-              <p className="text-md font-medium text-[#2B2A55] mb-2">Mi historia</p>
+              <p className="text-sm sm:text-md font-medium text-[#2B2A55] mb-2">Mi historia</p>
               <textarea
                 name="historia"
                 value={formData.historia}
                 onChange={handleChange}
                 maxLength={1500}
-                className="w-full rounded-lg border border-[#FFE68E] resize-none text-sm text-[#2B2A55] focus:ring-2 focus:ring-[#2B2A55] hover:ring-2 hover:ring-[#2B2A55]"
-                rows={8}
+                className="w-full rounded-lg border border-[#FFE68E] resize-none text-sm text-[#2B2A55] focus:ring-2 focus:ring-[#FFE68E] hover:ring-2 hover:ring-[#FFE68E] p-2 sm:p-3"
+                rows={6}
                 placeholder="Hola, soy..."
                 disabled={modo === 'ver'}
               ></textarea>
@@ -384,13 +384,11 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         </div>
 
         {/* Columna derecha */}
-        <div className="md:w-1/2 mt-10 md:mt-0 border border-[#FFE68E] border-[3px] rounded-lg p-6 space-y-8">
+        <div className="w-full lg:w-1/2 mt-6 lg:mt-0 border border-[#FFE68E] border-2 sm:border-[3px] rounded-lg p-3 sm:p-4 lg:p-6 space-y-4 sm:space-y-6">
           {/* Bloque: Personalidad */}
           <section>
-            <p className="text-lg font-semibold text-[#2B2A55]">Personalidad</p>
-
-            {/* Contenedor con sangría y barra */}
-            <div className="mt-2 border-l-4 border-[#FFE68E] pl-4 md:pl-6 bg-[#FFF8DC]/30 rounded-r-lg py-3 space-y-4">
+            <p className="text-base sm:text-lg font-medium text-[#2B2A55] mb-3 sm:mb-4">Personalidad</p>
+            <div className="mt-2 border-l-2 sm:border-l-4 border-[#FFE68E] pl-3 sm:pl-4 lg:pl-6 bg-[#FFF8DC]/30 rounded-r-lg py-2 sm:py-3 space-y-3 sm:space-y-4">
               {rasgosPersonalidad.map(({ name, label }) => (
                 <div key={name} className="space-y-1">
                   
@@ -419,10 +417,8 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
 
           {/* Bloque: Bueno con */}
           <section>
-            <p className="text-lg font-semibold text-[#2B2A55]">Bueno con</p>
-
-            {/* Contenedor con sangría y barra */}
-            <div className="mt-2 border-l-4 border-[#FFE68E] pl-4 md:pl-6 bg-[#FFF8DC]/30 rounded-r-lg py-3 space-y-4">
+            <p className="text-base sm:text-lg font-medium text-[#2B2A55] mt-6 sm:mt-8 mb-3 sm:mb-4">Bueno con</p>
+            <div className="mt-2 border-l-2 sm:border-l-4 border-[#FFE68E] pl-3 sm:pl-4 lg:pl-6 bg-[#FFF8DC]/30 rounded-r-lg py-2 sm:py-3 space-y-3 sm:space-y-4">
               {camposCompatibilidad.map(({ name, label }) => (
                 <div key={name} className="space-y-1">
                   
@@ -447,13 +443,13 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
           </section>
         </div>
       </div>
-      {success && <p className="text-green-600 text-center mt-4">{success}</p>}
-      {error && <p className="text-red-500 text-center mt-4">{error}</p>}
+      {success && <p className="text-green-600 text-center mt-4 text-sm sm:text-base">{success}</p>}
+      {error && <p className="text-red-500 text-center mt-4 text-sm sm:text-base">{error}</p>}
       {modo !== 'ver' && (
-        <div className="flex justify-center mt-6">
+        <div className="flex justify-center mt-4 sm:mt-6 pb-4 sm:pb-6">
           <button
             type="submit"
-            className="bg-[#6AB9F7] text-[#2B2A55] py-3 w-full max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer"
+            className="bg-[#6AB9F7] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer text-sm sm:text-base"
           >
             Guardar
           </button>

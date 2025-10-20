@@ -44,13 +44,13 @@ function Dropdown({ open, onClose, align = 'right', children }) {
     );
 }
 
-function MenuItem({ children, onClick, href }) {
+function MenuItem({ children, onClick, href, className = '' }) {
     const Comp = href ? Link : 'button';
     const props = href ? { href } : { onClick, type: 'button' };
     return (
         <Comp
             {...props}
-            className="w-full text-left px-4 py-3 text-[#2B2A55] hover:bg-[#F5FAFF] block"
+            className={`w-full text-left px-4 py-3 text-[#2B2A55] hover:bg-[#F5FAFF] block cursor-pointer ${className}`}
         >
             {children}
         </Comp>
@@ -111,14 +111,8 @@ export default function Header() {
             <div className="w-full px-4 h-20 flex items-center justify-between">
                 {/* Izquierda: hamburguesa */}
                 <div className="flex items-center justify-start flex-1">
-                    {isHome && (
-                        <NavbarDrawer color="#FFE68E" />
-                    )}
-                    {!isHome && (
-                        <NavbarDrawer />
-                    )}
+                    {isHome ? <NavbarDrawer color="#FFE68E" /> : <NavbarDrawer />}
                 </div>
-
 
                 {/* Centro: logo (oculto en home) */}
                 <div className="flex items-center justify-center flex-1">
@@ -179,7 +173,7 @@ export default function Header() {
                                     <Dropdown open={open === 'user'} onClose={closeAll} align="right">
                                         <MenuItem href="/editar-perfil">Ver perfil</MenuItem>
                                         <MenuItem href="/favoritos">Favoritos</MenuItem>
-                                        <MenuItem className="cursor-pointer" onClick={logout}>Cerrar sesión</MenuItem>
+                                        <MenuItem onClick={logout}>Cerrar sesión</MenuItem>
                                     </Dropdown>
                                 </div>
                             </>
@@ -259,7 +253,7 @@ export default function Header() {
                                         {labelByRol}
                                     </button>
                                     <Dropdown open={open === 'user'} onClose={closeAll} align="right">
-                                        <MenuItem className="cursor-pointer" onClick={logout}>Cerrar sesión</MenuItem>
+                                        <MenuItem onClick={logout}>Cerrar sesión</MenuItem>
                                     </Dropdown>
                                 </div>
                             </>

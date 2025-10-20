@@ -11,7 +11,7 @@ export default function NavbarDrawer({color}) {
     return (
         <>
 
-            <button onClick={() => setIsOpen(true)} aria-label="Abrir menú de navegación" className="fixed top-8 left-4 z-50 flex flex-col gap-1 group cursor-pointer">
+            <button onClick={() => setIsOpen(true)} aria-label="Abrir menú de navegación" className="flex flex-col gap-1 group cursor-pointer">
                 {[1, 2, 3].map((i) => (
                     <div
                         key={i}
@@ -37,7 +37,7 @@ export default function NavbarDrawer({color}) {
                         </button>
 
 
-                        <nav className="space-y-16 md:space-y-10 text-2xl md:text-xl text-[#2B2A55] mt-8 w-full text-left">
+                        <nav className="space-y-16 md:space-y-10 text-2xl sm:text-lg md:text-xl lg:text-2xl text-[#2B2A55] mt-8 w-full text-left">
                             {[
                                 <Link href="/home/adoptar" className="text-[#2B2A55] hover:text-[#6AB9F7]">Adoptar</Link>,
                                 'Publica un animal',
@@ -47,7 +47,7 @@ export default function NavbarDrawer({color}) {
                             ].map((texto, idx) => (
                                 <div
                                     key={idx}
-                                    className="border-b-2 border-[#DD944A] pb-3 w-95 hover:text-[#6AB9F7] cursor-pointer"
+                                    className="border-b-2 border-[#DD944A] pb-3 sm:w-20 w-95 xl:w-80 2xl:w-120 hover:text-[#6AB9F7] cursor-pointer"
                                 >
                                     {texto}
                                 </div>

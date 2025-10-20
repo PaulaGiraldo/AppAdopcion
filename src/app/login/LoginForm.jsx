@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useRef } from 'react';
-import { setPersistence, browserLocalPersistence, browserSessionPersistence } from "firebase/auth";
+import { setPersistence, browserLocalPersistence, browserSessionPersistence, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import FloatingLabelInput from '../components/LabelInput';
@@ -44,8 +45,24 @@ const LoginForm = () => {
 
             const user = userCredential.user;
             console.log('Usuario logeado:', user);
-            router.push('/editar-perfil');
 
+            // Verificar si el usuario tiene perfil completo
+            const docSnap = await getDoc(doc(db, 'usuarios', user.uid));
+            
+            if (docSnap.exists()) {
+                const userData = docSnap.data();
+                // Verificar si el perfil está completo
+                const perfilCompleto = userData.cedula && userData.celular && userData.nacimiento && userData.animalInteres;
+                
+                if (perfilCompleto) {
+                    router.push('/home/adoptar');
+                } else {
+                    router.push('/editar-perfil');
+                }
+            } else {
+                // Si no existe el documento, ir a editar perfil
+                router.push('/editar-perfil');
+            }
 
         } catch (error) {
             let errorMessage = "Error al iniciar sesión";
@@ -53,6 +70,58 @@ const LoginForm = () => {
             switch (error.code) {
                 case 'auth/invalid-credential':
                     errorMessage = "Correo o contraseña incorrectos";
+                    break;
+            }
+            setError(errorMessage);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleGoogleSignIn = async () => {
+        setLoading(true);
+        setError(null);
+
+        try {
+            await setPersistence(
+                auth,
+                rememberMe ? browserLocalPersistence : browserSessionPersistence
+            );
+
+            const provider = new GoogleAuthProvider();
+            const userCredential = await signInWithPopup(auth, provider);
+            const user = userCredential.user;
+
+            // Verificar si el usuario existe en Firestore
+            const docSnap = await getDoc(doc(db, 'usuarios', user.uid));
+
+            if (docSnap.exists()) {
+                const userData = docSnap.data();
+                // Verificar si el perfil está completo
+                const perfilCompleto = userData.cedula && userData.celular && userData.nacimiento;
+                
+                if (perfilCompleto) {
+                    router.push('/home/adoptar');
+                } else {
+                    router.push('/editar-perfil');
+                }
+            } else {
+                // Usuario nuevo de Google - ir a completar perfil
+                router.push('/editar-perfil');
+            }
+
+        } catch (error) {
+            let errorMessage = "Error al iniciar sesión con Google";
+
+            switch (error.code) {
+                case 'auth/popup-closed-by-user':
+                    errorMessage = "Inicio de sesión cancelado";
+                    break;
+                case 'auth/popup-blocked':
+                    errorMessage = "El navegador bloqueó la ventana emergente";
+                    break;
+                case 'auth/account-exists-with-different-credential':
+                    errorMessage = "Ya existe una cuenta con este correo usando otro método";
                     break;
             }
             setError(errorMessage);
@@ -142,9 +211,14 @@ const LoginForm = () => {
             </div >
             <div className="text-lg text-[#2B2A55] pt-15 border-b-2 border-[#2B2A55] pb-3 w-full">Entrar con</div>
             <button
-                className="text-xl w-70 border-2 border-solid border-[#6AB9F7] text-[#2B2A55] py-3 px-6 rounded-full hover:border-[#2B2A55] transition duration-300 mt-6 cursor-pointer"
+                onClick={handleGoogleSignIn}
+                disabled={loading}
+                className={`text-xl w-70 border-2 border-solid py-3 px-6 rounded-full transition duration-300 mt-6 ${loading
+                        ? 'border-gray-400 text-gray-400 cursor-not-allowed'
+                        : 'border-[#6AB9F7] text-[#2B2A55] hover:border-[#2B2A55] cursor-pointer'
+                    }`}
             >
-                Continúa con Google
+                {loading ? 'Cargando...' : 'Continúa con Google'}
             </button>
         </div>
     );

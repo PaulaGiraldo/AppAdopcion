@@ -6,7 +6,7 @@ import FloatingLabelInput from '../components/LabelInput';
 import LabelDateInput from '../components/LabelDateInput';
 import FloatingLabelSelect from '../components/LabelSelect';
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
-import { doc, updateDoc, getDoc, serverTimestamp, getDocs } from 'firebase/firestore';
+import { doc, updateDoc, getDoc, serverTimestamp, getDocs, setDoc } from 'firebase/firestore';
 import { auth, db, storage } from '../../lib/firebase/config';
 import { query, where, collection } from 'firebase/firestore';
 
@@ -32,14 +32,16 @@ const EditarPerfilForm = () => {
     const [successMessage, setSuccessMessage] = useState('');
     const [isAnimalFocused, setIsAnimalFocused] = useState(false);
     const [rol, setRol] = useState(null);
+    const [perfilIncompleto, setPerfilIncompleto] = useState(false);
     const fileInputRef = useRef(null);
 
     const validarFormulario = () => {
         const errores = {};
-        if (!formData.nombre) errores.nombre = 'Nombre es obligatorio';
+        if (!formData.nombre.trim()) errores.nombre = 'Nombre es obligatorio';
         if (!formData.correo.includes('@')) errores.correo = 'Correo inválido';
         if (!formData.nacimiento) errores.nacimiento = 'Fecha de nacimiento obligatoria';
-        if (!formData.celular) errores.celular = 'Celular es obligatorio';
+        if (!formData.celular.trim()) errores.celular = 'Celular es obligatorio';
+        if (!formData.cedula.trim()) errores.cedula = 'Cédula es obligatoria';
 
         return errores;
     };
@@ -52,24 +54,50 @@ const EditarPerfilForm = () => {
             }
             try {
                 const docSnap = await getDoc(doc(db, 'usuarios', user.uid));
+                
                 if (docSnap.exists()) {
                     const data = docSnap.data();
+                    
+                    // Verificar si el perfil está incompleto
+                    const incompleto = !data.cedula || !data.celular || !data.nacimiento;
+                    setPerfilIncompleto(incompleto);
+                    
                     setFormData(prev => ({
                         ...prev,
                         ...data,
+                        animal: data.animalInteres || '',
                         previewFoto: data.foto || DEFAULT_PHOTO,
                     }));
-
                 } else {
-                    console.log("Usuario no existe")
+                    // Usuario nuevo de Google - crear documento básico
+                    const nombre = user.displayName || '';
+                    const correo = user.email || '';
+                    const foto = DEFAULT_PHOTO;
+                    
+                    await setDoc(doc(db, 'usuarios', user.uid), {
+                        nombre,
+                        correo,
+                        foto,
+                        rol: 'adoptante',
+                        fechaCreacion: serverTimestamp()
+                    });
+                    
+                    setFormData(prev => ({
+                        ...prev,
+                        nombre,
+                        correo,
+                        previewFoto: foto
+                    }));
+                    
+                    setPerfilIncompleto(true);
                 }
             } catch (error) {
                 console.error("Error al cargar los datos del usuario:", error);
+                setGlobalError("Error al cargar los datos del usuario");
             }
         });
         return () => unsubscribe();
     }, [router]);
-
 
     useEffect(() => {
         const verificarRol = async () => {
@@ -121,10 +149,17 @@ const EditarPerfilForm = () => {
             ...prev,
             [name]: value
         }));
+        // Limpiar error del campo específico
+        if (fieldErrors[name]) {
+            setFieldErrors(prev => ({ ...prev, [name]: '' }));
+        }
     };
 
     const handleSelectChange = (e) => {
         setFormData(prev => ({ ...prev, animal: e.target.value }));
+        if (fieldErrors.animal) {
+            setFieldErrors(prev => ({ ...prev, animal: '' }));
+        }
     };
 
     const limpiarFileName = (name) => {
@@ -136,7 +171,6 @@ const EditarPerfilForm = () => {
     };
 
     const uploadFile = async (file, correo) => {
-
         const safeCorreo = encodeURIComponent(correo);
         const safeFileName = encodeURIComponent(limpiarFileName(file.name));
         const storageRef = ref(storage, `usuarios/${safeCorreo}/${safeFileName}`);
@@ -150,14 +184,11 @@ const EditarPerfilForm = () => {
                 } catch (err) {
                     reject(err);
                 }
-
             });
         });
     };
 
-
     const handleSubmit = async (e) => {
-
         e.preventDefault();
         setIsSubmitting(true);
         setFieldErrors({});
@@ -167,6 +198,7 @@ const EditarPerfilForm = () => {
         const errores = validarFormulario();
         if (Object.keys(errores).length > 0) {
             setFieldErrors(errores);
+            setGlobalError('Por favor completa todos los campos obligatorios');
             setIsSubmitting(false);
             return;
         }
@@ -177,13 +209,13 @@ const EditarPerfilForm = () => {
             return;
         }
 
-
         try {
             let fotoUrl = formData.previewFoto;
 
             if (formData.foto && formData.foto.name) {
                 fotoUrl = await uploadFile(formData.foto, formData.correo);
             }
+
             const uid = auth.currentUser?.uid;
             if (!uid) {
                 setGlobalError('No se pudo identificar al usuario');
@@ -204,33 +236,57 @@ const EditarPerfilForm = () => {
                 setIsSubmitting(false);
                 return;
             }
-            console.log("Intentando actualizar UID:", uid);
-            console.log("Usuario autenticado:", auth.currentUser?.uid);
-
 
             await updateDoc(doc(db, "usuarios", uid), {
                 nombre: formData.nombre,
+                cedula: formData.cedula,
                 correo: formData.correo,
                 celular: formData.celular,
                 nacimiento: new Date(formData.nacimiento).toISOString(),
                 ocupacion: formData.ocupacion,
                 animalInteres: formData.animal,
                 foto: fotoUrl,
+                perfilCompleto: true,
                 fechaActualizacion: serverTimestamp()
             });
 
             setSuccessMessage('Perfil actualizado correctamente');
+            setPerfilIncompleto(false);
+
 
         } catch (err) {
-            console.error('Error en registro:', err);
-            setGlobalError(err.message);
+            console.error('Error en actualización:', err);
+            setGlobalError(err.message || 'Error al actualizar el perfil');
         }
         setIsSubmitting(false);
     };
 
+    // Bloquear navegación si el perfil está incompleto
+    useEffect(() => {
+        if (perfilIncompleto) {
+            const handleBeforeUnload = (e) => {
+                e.preventDefault();
+                e.returnValue = '';
+            };
+            
+            window.addEventListener('beforeunload', handleBeforeUnload);
+            
+            return () => {
+                window.removeEventListener('beforeunload', handleBeforeUnload);
+            };
+        }
+    }, [perfilIncompleto]);
+
     return (
         <div className="min-h-screen flex items-center justify-center p-4">
             <div className="overflow-hidden w-full max-w-4xl">
+                {perfilIncompleto && (
+                    <div className="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 mb-4">
+                        <p className="font-bold">Completa tu perfil</p>
+                        <p>Debes completar todos los campos obligatorios antes de continuar.</p>
+                    </div>
+                )}
+                
                 <form onSubmit={handleSubmit} className="md:flex" >
                     {/* Columna izquierda - Foto de perfil */}
                     <div className="md:w-1/3 p-8 pr-8 flex flex-col justify-center items-center">
@@ -250,7 +306,6 @@ const EditarPerfilForm = () => {
                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                                     <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z" />
                                 </svg>
-
                             </button>
                             <input
                                 type="file"
@@ -260,55 +315,57 @@ const EditarPerfilForm = () => {
                                 accept="image/*"
                             />
                         </div>
-
                     </div>
 
                     {/* Columna derecha - Campos del formulario */}
                     <div className="md:w-2/3 p-8">
-                        <h2 className="text-xl">Detalles del perfil</h2>
+                        <h2 className="text-xl mb-4">Detalles del perfil</h2>
                         <div className="space-y-5">
-
                             <FloatingLabelInput
-                                label="Nombre completo *"
+                                label="Nombre completo"
                                 name="nombre"
                                 value={formData.nombre}
                                 onChange={handleChange}
                                 error={fieldErrors.nombre}
+                                required
                             />
 
                             <FloatingLabelInput
                                 name="cedula"
-                                label="Cédula *"
+                                label="Cédula"
                                 value={formData.cedula}
                                 onChange={handleChange}
-                                disabled
+                                error={fieldErrors.cedula}
+                                required
                             />
 
                             <FloatingLabelInput
                                 type="email"
                                 name="correo"
-                                label="Correo electrónico *"
+                                label="Correo electrónico"
                                 value={formData.correo}
                                 onChange={handleChange}
                                 error={fieldErrors.correo}
+                                required
                             />
 
                             <FloatingLabelInput
                                 name="celular"
-                                label="Número de celular *"
+                                label="Número de celular"
                                 value={formData.celular}
                                 onChange={handleChange}
                                 error={fieldErrors.celular}
+                                required
                             />
 
                             <LabelDateInput
                                 type="date"
                                 name="nacimiento"
-                                label="Fecha de nacimiento *"
+                                label="Fecha de nacimiento"
                                 value={formData.nacimiento}
                                 onChange={handleChange}
                                 error={fieldErrors.nacimiento}
-                                disabled
+                                required
                             />
 
                             <FloatingLabelInput
@@ -322,15 +379,17 @@ const EditarPerfilForm = () => {
                             <FloatingLabelSelect
                                 label="Animal de interés"
                                 name="animal"
-                                value={formData.animalInteres}
+                                value={formData.animal}
                                 onChange={handleSelectChange}
-                                required
                                 error={fieldErrors.animal}
                                 options={[
+                                    { value: '', label: 'Selecciona una opción' },
                                     { value: 'perro', label: 'Perro' },
                                     { value: 'gato', label: 'Gato' },
                                 ]}
                             />
+
+                            {globalError && <p className="text-red-500 text-sm">{globalError}</p>}
 
                             <button
                                 type="submit"
@@ -340,7 +399,6 @@ const EditarPerfilForm = () => {
                                 {isSubmitting ? 'Actualizando...' : 'Actualizar perfil'}
                             </button>
                             {successMessage && <p className="text-green-600 mt-4 text-sm text-center">{successMessage}</p>}
-                            {globalError && <p className="text-red-500 mt-2 text-sm text-center">{globalError}</p>}
                         </div>
                     </div>
                 </form>
