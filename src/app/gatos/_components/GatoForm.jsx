@@ -184,17 +184,12 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         nombre: perfil.rol === 'fundacion' ? (perfil.nombreFundacion || perfil.nombre) : perfil.nombre,
         telefono: perfil.celular || '',
         correo: perfil.correo || '',
+        zona: perfil.zona || ''
       };
 
       const nacimientoTS = formData.nacimiento
         ? Timestamp.fromDate(new Date(formData.nacimiento))
         : null;
-
-      const urgencia = computeUrgency({
-        condicion: formData.condicion,
-        nacimiento: formData.nacimiento,
-        responsableDenorm,
-      });
 
       const responsableRef = perfilRef;
 
@@ -212,21 +207,27 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         uidResponsable: user.uid,
         responsableRef,
         responsableDenorm,
-        urgencia,
         tipo: 'gato',
         estado: 'en adopcion',
-        fechaActualizacion: serverTimestamp(),
+        fechaCreacion: modo === 'editar' ? mascotaData?.fechaCreacion : new Date(),
+        fechaActualizacion: new Date(),
       };
 
+      const urgencia = computeUrgency(mascotaInfo);
+
+      mascotaInfo.urgencia = urgencia;
+
       if (modo === 'editar' && mascotaData?.id) {
-        await updateDoc(doc(db, 'mascotas', mascotaData.id), mascotaInfo);
+        await updateDoc(doc(db, 'mascotas', mascotaData.id), {
+          ...mascotaInfo,
+          fechaActualizacion: serverTimestamp(),
+        });
       } else {
         await addDoc(collection(db, 'mascotas'), {
           ...mascotaInfo,
           fechaCreacion: serverTimestamp(),
         });
       }
-
       setSuccess('Datos guardados correctamente');
       if (onSuccess) onSuccess();
     } catch (err) {

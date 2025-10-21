@@ -20,7 +20,7 @@ const RegistroForm = () => {
         celular: '',
         nacimiento: '',
         ocupacion: '',
-        animal: '',
+        zona: '',
         password: '',
         confirmPassword: '',
         foto: null,
@@ -31,7 +31,6 @@ const RegistroForm = () => {
     const [globalError, setGlobalError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
-    const [isAnimalFocused, setIsAnimalFocused] = useState(false);
     const fileInputRef = useRef(null);
 
     const validarFormulario = () => {
@@ -43,7 +42,7 @@ const RegistroForm = () => {
         if (!formData.celular) errores.celular = 'Celular es obligatorio';
         if (formData.password.length < 6) errores.password = 'La contraseña debe tener mínimo 6 caracteres';
         if (formData.password !== formData.confirmPassword) errores.confirmPassword = 'Las contraseñas no coinciden';
-        if (!formData.animal) errores.animal = 'Selecciona un animal de interés';
+        if (!formData.zona) errores.zona = 'Zona es obligatoria';
         return errores;
     };
 
@@ -73,7 +72,7 @@ const RegistroForm = () => {
     };
 
     const handleSelectChange = (e) => {
-        setFormData(prev => ({ ...prev, animal: e.target.value }));
+        setFormData(prev => ({ ...prev, zona: e.target.value }));
     };
 
     const limpiarFileName = (name) => {
@@ -141,7 +140,7 @@ const RegistroForm = () => {
                 celular: formData.celular,
                 nacimiento: new Date(formData.nacimiento).toISOString(),
                 ocupacion: formData.ocupacion,
-                animalInteres: formData.animal,
+                zona: formData.zona,
                 foto: fotoUrl,
                 rol: 'adoptante',
                 estado: 'activo',
@@ -159,7 +158,7 @@ const RegistroForm = () => {
                 celular: '',
                 nacimiento: '',
                 ocupacion: '',
-                animal: '',
+                zona: '',
                 password: '',
                 confirmPassword: '',
                 foto: null,
@@ -292,15 +291,19 @@ const RegistroForm = () => {
                             />
 
                             <FloatingLabelSelect
-                                label="Animal de interés"
-                                name="animal"
-                                value={formData.animal}
+                                label="Zona"
+                                name="zona"
+                                value={formData.zona}
                                 onChange={handleSelectChange}
                                 required
-                                error={fieldErrors.animal}
+                                error={fieldErrors.zona}
                                 options={[
-                                    { value: 'perro', label: 'Perro' },
-                                    { value: 'gato', label: 'Gato' },
+                                    { value: '', label: 'Selecciona tu zona' },
+                                    { value: 'norte', label: 'Norte' },
+                                    { value: 'sur', label: 'Sur' },
+                                    { value: 'este', label: 'Este' },
+                                    { value: 'oeste', label: 'Oeste' },
+                                    { value: 'centro', label: 'Centro' },
                                 ]}
                             />
 

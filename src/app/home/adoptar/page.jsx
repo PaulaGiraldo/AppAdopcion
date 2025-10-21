@@ -17,6 +17,18 @@ export default function HomePublicPage() {
     const router = useRouter();
     const [zona, setZona] = useState('');
 
+    const handleZonaChange = (e) => {
+        setZona(e.target.value);
+    };
+
+    const handleBuscarPorZona = () => {
+        if (!zona) {
+            alert('Por favor selecciona una zona');
+            return;
+        }
+        router.push(`/mascotas?zona=${zona}`);
+    };
+
     useEffect(() => {
         (async () => {
             try {
@@ -128,25 +140,26 @@ export default function HomePublicPage() {
                     {/* Controles: Zona + Buscar */}
                     <div className="flex flex-col gap-6">
                         <FloatingLabelSelect
-                            label="Zona *"
+                            label="Zona"
                             name="zona"
-                            onChange={(e) => setZona(e.target.value)}
+                            value={zona}
+                            onChange={handleZonaChange}
+                            required
                             options={[
+                                { value: '', label: 'Selecciona una zona' },
                                 { value: 'norte', label: 'Norte' },
                                 { value: 'sur', label: 'Sur' },
-                                { value: 'oriente', label: 'Oriente' },
-                                { value: 'occidente', label: 'Occidente' },
+                                { value: 'este', label: 'Este' },
+                                { value: 'oeste', label: 'Oeste' },
                                 { value: 'centro', label: 'Centro' },
                             ]}
                         />
 
                         <button
                             type="button"
-                            onClick={() => {
-                                //TODO filtrar por zona: router.push(`/mascotas?zona=${zona}`)
-                                router.push('/mascotas');
-                            }}
-                            className="w-full rounded-full bg-[#FFE68E] text-[#2B2A55] px-6 py-3 font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer"
+                            onClick={handleBuscarPorZona}
+                            disabled={!zona}
+                            className="w-full rounded-full bg-[#FFE68E] text-[#2B2A55] px-6 py-3 font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             Buscar
                         </button>

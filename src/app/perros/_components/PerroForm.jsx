@@ -186,17 +186,12 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         nombre: perfil.rol === 'fundacion' ? (perfil.nombreFundacion || perfil.nombre) : perfil.nombre,
         telefono: perfil.celular || '',
         correo: perfil.correo || '',
+        zona: perfil.zona || ''
       };
 
       const nacimientoTS = formData.nacimiento
         ? Timestamp.fromDate(new Date(formData.nacimiento))
         : null;
-
-      const urgencia = computeUrgency({
-        condicion: formData.condicion,
-        nacimiento: formData.nacimiento,
-        responsableDenorm,
-      });
 
       const responsableRef = perfilRef;
 
@@ -214,14 +209,21 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         uidResponsable: user.uid,
         responsableRef,
         responsableDenorm,
-        urgencia,
         tipo: 'perro',
         estado: 'en adopcion',
-        fechaActualizacion: serverTimestamp(),
+        fechaCreacion: modo === 'editar' ? mascotaData?.fechaCreacion : new Date(),
+        fechaActualizacion: new Date(),
       };
 
+      const urgencia = computeUrgency(mascotaInfo);
+
+      mascotaInfo.urgencia = urgencia;
+
       if (modo === 'editar' && mascotaData?.id) {
-        await updateDoc(doc(db, 'mascotas', mascotaData.id), mascotaInfo);
+        await updateDoc(doc(db, 'mascotas', mascotaData.id), {
+          ...mascotaInfo,
+          fechaActualizacion: serverTimestamp(),
+        });
       } else {
         const user = auth.currentUser;
         await addDoc(collection(db, 'mascotas'), {
@@ -229,7 +231,6 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
           fechaCreacion: serverTimestamp(),
         });
       }
-
       setSuccess('Datos guardados correctamente');
       if (onSuccess) onSuccess();
     } catch (err) {
@@ -240,7 +241,7 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
 
   return (
     <form onSubmit={handleSubmit} className="items-center px-2 sm:px-4 lg:px-6 w-full max-w-7xl mx-auto">
-      
+
       <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 lg:gap-8 w-full pt-6 sm:pt-8 lg:pt-10">
         {/* Columna izquierda */}
         <div className="w-full lg:w-1/2 space-y-4 sm:space-y-6">
@@ -437,10 +438,10 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
           </section>
         </div>
       </div>
-      
+
       {success && <p className="text-green-600 text-center mt-4 text-sm sm:text-base">{success}</p>}
       {error && <p className="text-red-500 text-center mt-4 text-sm sm:text-base">{error}</p>}
-      
+
       {modo !== 'ver' && (
         <div className="flex justify-center mt-4 sm:mt-6 pb-4 sm:pb-6">
           <button type="submit" className="bg-[#6AB9F7] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer text-sm sm:text-base">

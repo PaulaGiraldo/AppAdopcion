@@ -52,7 +52,7 @@ const LoginForm = () => {
             if (docSnap.exists()) {
                 const userData = docSnap.data();
                 // Verificar si el perfil está completo
-                const perfilCompleto = userData.cedula && userData.celular && userData.nacimiento && userData.animalInteres;
+                const perfilCompleto = userData.cedula && userData.celular && userData.nacimiento && userData.zona;
                 
                 if (perfilCompleto) {
                     router.push('/home/adoptar');
@@ -98,7 +98,7 @@ const LoginForm = () => {
             if (docSnap.exists()) {
                 const userData = docSnap.data();
                 // Verificar si el perfil está completo
-                const perfilCompleto = userData.cedula && userData.celular && userData.nacimiento;
+                const perfilCompleto = userData.cedula && userData.celular && userData.nacimiento && userData.zona;
                 
                 if (perfilCompleto) {
                     router.push('/home/adoptar');

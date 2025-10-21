@@ -21,7 +21,7 @@ const EditarPerfilForm = () => {
         celular: '',
         nacimiento: '',
         ocupacion: '',
-        animal: '',
+        zona: '',
         foto: null,
         previewFoto: DEFAULT_PHOTO
     });
@@ -30,7 +30,6 @@ const EditarPerfilForm = () => {
     const [globalError, setGlobalError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [successMessage, setSuccessMessage] = useState('');
-    const [isAnimalFocused, setIsAnimalFocused] = useState(false);
     const [rol, setRol] = useState(null);
     const [perfilIncompleto, setPerfilIncompleto] = useState(false);
     const fileInputRef = useRef(null);
@@ -42,6 +41,7 @@ const EditarPerfilForm = () => {
         if (!formData.nacimiento) errores.nacimiento = 'Fecha de nacimiento obligatoria';
         if (!formData.celular.trim()) errores.celular = 'Celular es obligatorio';
         if (!formData.cedula.trim()) errores.cedula = 'Cédula es obligatoria';
+        if (!formData.zona) errores.zona = 'Zona es obligatoria';
 
         return errores;
     };
@@ -59,13 +59,13 @@ const EditarPerfilForm = () => {
                     const data = docSnap.data();
                     
                     // Verificar si el perfil está incompleto
-                    const incompleto = !data.cedula || !data.celular || !data.nacimiento;
+                    const incompleto = !data.cedula || !data.celular || !data.nacimiento || !data.zona;
                     setPerfilIncompleto(incompleto);
                     
                     setFormData(prev => ({
                         ...prev,
                         ...data,
-                        animal: data.animalInteres || '',
+                        zona: data.zona || '',
                         previewFoto: data.foto || DEFAULT_PHOTO,
                     }));
                 } else {
@@ -79,6 +79,7 @@ const EditarPerfilForm = () => {
                         correo,
                         foto,
                         rol: 'adoptante',
+                        estado: 'activo',
                         fechaCreacion: serverTimestamp()
                     });
                     
@@ -156,9 +157,9 @@ const EditarPerfilForm = () => {
     };
 
     const handleSelectChange = (e) => {
-        setFormData(prev => ({ ...prev, animal: e.target.value }));
-        if (fieldErrors.animal) {
-            setFieldErrors(prev => ({ ...prev, animal: '' }));
+        setFormData(prev => ({ ...prev, zona: e.target.value }));
+        if (fieldErrors.zona) {
+            setFieldErrors(prev => ({ ...prev, zona: '' }));
         }
     };
 
@@ -244,9 +245,10 @@ const EditarPerfilForm = () => {
                 celular: formData.celular,
                 nacimiento: new Date(formData.nacimiento).toISOString(),
                 ocupacion: formData.ocupacion,
-                animalInteres: formData.animal,
+                zona: formData.zona,
                 foto: fotoUrl,
                 perfilCompleto: true,
+                estado: 'activo', 
                 fechaActualizacion: serverTimestamp()
             });
 
@@ -377,15 +379,19 @@ const EditarPerfilForm = () => {
                             />
 
                             <FloatingLabelSelect
-                                label="Animal de interés"
-                                name="animal"
-                                value={formData.animal}
+                                label="Zona"
+                                name="zona"
+                                value={formData.zona}
                                 onChange={handleSelectChange}
-                                error={fieldErrors.animal}
+                                required
+                                error={fieldErrors.zona}
                                 options={[
-                                    { value: '', label: 'Selecciona una opción' },
-                                    { value: 'perro', label: 'Perro' },
-                                    { value: 'gato', label: 'Gato' },
+                                    { value: '', label: 'Selecciona tu zona' },
+                                    { value: 'norte', label: 'Norte' },
+                                    { value: 'sur', label: 'Sur' },
+                                    { value: 'este', label: 'Este' },
+                                    { value: 'oeste', label: 'Oeste' },
+                                    { value: 'centro', label: 'Centro' },
                                 ]}
                             />
 
