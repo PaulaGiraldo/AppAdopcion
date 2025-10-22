@@ -11,7 +11,7 @@ const ROLE_HOME = {
   visitante: '/home/adoptar',
   adoptante: '/home/adoptar',
   fundacion: '/home/fundacion',
-  admin: '/home/admin',
+  admin: '/panel',
 };
 
 function resolveHome(role) {

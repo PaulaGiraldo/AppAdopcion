@@ -40,7 +40,6 @@ export default function NavbarDrawer({color}) {
                         <nav className="space-y-16 md:space-y-10 text-2xl sm:text-lg md:text-xl lg:text-2xl text-[#2B2A55] mt-8 w-full text-left">
                             {[
                                 <Link href="/home/adoptar" className="text-[#2B2A55] hover:text-[#6AB9F7]">Adoptar</Link>,
-                                'Publica un animal',
                                 <Link href="/asociate" className="text-[#2B2A55] hover:text-[#6AB9F7]">Asóciate con nosotros</Link>,
                                 <Link href="/comentarios" className="text-[#2B2A55] hover:text-[#6AB9F7]">Comentarios o sugerencias</Link>,
                                 <Link href="/sobre-nosotros" className="text-[#2B2A55] hover:text-[#6AB9F7]">Sobre nosotros</Link>,

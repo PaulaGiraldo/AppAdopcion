@@ -238,6 +238,7 @@ export default function Header() {
                                     <Dropdown open={open === 'extra'} onClose={closeAll} align="right">
                                         <MenuItem href="/panel">Mascotas</MenuItem>
                                         <MenuItem href="/panel/usuarios">Usuarios</MenuItem>
+                                        <MenuItem href="/panel/fundaciones">Fundaciones</MenuItem>
                                         <MenuItem href="/panel/comentarios">Comentarios</MenuItem>
                                     </Dropdown>
                                 </div>

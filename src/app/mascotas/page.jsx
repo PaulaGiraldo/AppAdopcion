@@ -2,12 +2,14 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { onAuthStateChanged } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase/config';
 import {
     collection, getDocs, query, where, orderBy, limit, startAfter,
     doc, setDoc, deleteDoc, getDoc, Timestamp,
 } from 'firebase/firestore';
 import AnimalCard from '@/app/components/ListaCard';
+
 const URGENT_THRESHOLD = 70; 
 
 function rangeForAgeBucket(bucket) {
@@ -43,6 +45,11 @@ export default function MascotasPage() {
     const router = useRouter();
     const sp = useSearchParams();
 
+    // Estado de autenticación
+    const [user, setUser] = useState(null);
+    const [userProfile, setUserProfile] = useState(null);
+    const [authLoading, setAuthLoading] = useState(true);
+
     const [specie, setSpecie] = useState(sp.get('tipo') || 'todas');
     const [zona, setZona] = useState(sp.get('zona') || 'todas');
     const [salud, setSalud] = useState(sp.get('salud') || 'todas');
@@ -55,6 +62,39 @@ export default function MascotasPage() {
     const [pets, setPets] = useState([]);
     const [loading, setLoading] = useState(true);
 
+    // Manejar autenticación y perfil de usuario
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+            
+            if (firebaseUser) {
+                setUser(firebaseUser);
+                
+                try {
+                    const userDoc = await getDoc(doc(db, 'usuarios', firebaseUser.uid));
+                    
+                    if (userDoc.exists()) {
+                        const profileData = userDoc.data();
+                        
+                        setUserProfile(profileData);
+                    } else {
+                        console.warn(' Usuario autenticado pero sin documento en Firestore');
+                        setUserProfile(null);
+                    }
+                } catch (error) {
+                    console.error('Error al cargar perfil:', error);
+                    setUserProfile(null);
+                }
+            } else {
+                setUser(null);
+                setUserProfile(null);
+            }
+            
+            setAuthLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, []);
+
     const [favIds, setFavIds] = useState(new Set());
     useEffect(() => {
         const u = auth.currentUser;
@@ -64,7 +104,7 @@ export default function MascotasPage() {
             const snap = await getDocs(favRef);
             setFavIds(new Set(snap.docs.map(d => d.id)));
         })();
-    }, []);
+    }, [user]);
 
     const toggleFav = async (petId) => {
         const u = auth.currentUser;
@@ -83,14 +123,22 @@ export default function MascotasPage() {
     const runQuery = async () => {
         setLoading(true);
         try {
+            
             let base = collection(db, 'mascotas');
             const conds = [];
+
+            // Si el usuario es fundación, filtrar por sus mascotas
+            if (userProfile?.rol === 'fundacion' && user?.uid) {
+                console.log('✅ APLICANDO FILTRO DE FUNDACIÓN:', user.uid);
+                conds.push(where('uidResponsable', '==', user.uid));
+            } 
 
             if (specie && specie !== 'todas') {
                 conds.push(where('tipo', '==', specie));
             }
             
-            if (zona && zona !== 'todas') {
+            // Solo aplicar filtro de zona si NO es fundación
+            if (zona && zona !== 'todas' && userProfile?.rol !== 'fundacion') {
                 conds.push(where('responsableDenorm.zona', '==', zona));
             }
             
@@ -104,9 +152,13 @@ export default function MascotasPage() {
                 conds.push(where('nacimiento', '<=', Timestamp.fromDate(r.max)));
             }
 
+            
+
             const q = query(base, ...conds, limit(60));
             const snap = await getDocs(q);
             const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+            
 
             const filtered = rows.filter((p) => {
                 const urg = p.urgencia ?? 0;
@@ -132,14 +184,18 @@ export default function MascotasPage() {
 
             setPets(sorted);
         } catch (e) {
-            console.error(e);
-            alert('No se pudo cargar la lista. Puede requerir índices en Firestore.');
+            console.error('Error en query:', e);
+            alert('No se pudo cargar la lista. Error: ' + e.message);
         } finally {
             setLoading(false);
         }
     };
-
-    useEffect(() => { runQuery();}, [specie, zona, salud, edad]);
+    // Ejecutar query cuando termine de cargar la autenticación O cuando cambien los filtros
+    useEffect(() => {         
+        if (!authLoading) {
+            runQuery();
+        }
+    }, [specie, zona, salud, edad, authLoading, userProfile]);
 
     useEffect(() => {
         const params = new URLSearchParams();
@@ -153,6 +209,16 @@ export default function MascotasPage() {
 
     return (
         <main className="max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-8">
+            
+            {/* Título condicional para fundaciones */}
+            {userProfile?.rol === 'fundacion' && (
+                <div className="mb-6">
+                    <h1 className="text-2xl md:text-3xl font-semibold text-[#2B2A55]">
+                        Mascotas de la fundación
+                    </h1>
+                </div>
+            )}
+
             {/* Filtros */}
             <section className="flex flex-wrap items-center gap-3 md:gap-4 mb-6">
                 <Chip active={specie === 'todas'} onClick={() => setSpecie('todas')}>Todos</Chip>
@@ -161,14 +227,17 @@ export default function MascotasPage() {
 
                 <div className="w-px h-6 bg-[#E5E7EB] mx-1" />
 
-                <select value={zona} onChange={(e) => setZona(e.target.value)} className="rounded-full bg-white border border-[#E5E7EB] px-3 py-1.5 text-sm">
-                    <option value="todas">Zona: todas</option>
-                    <option value="norte">Norte</option>
-                    <option value="oriente">Oriente</option>
-                    <option value="occidente">Occidente</option>
-                    <option value="sur">Sur</option>
-                    <option value="centro">Centro</option>
-                </select>
+                {/* Ocultar filtro de zona para fundaciones */}
+                {userProfile?.rol !== 'fundacion' && (
+                    <select value={zona} onChange={(e) => setZona(e.target.value)} className="rounded-full bg-white border border-[#E5E7EB] px-3 py-1.5 text-sm">
+                        <option value="todas">Zona: todas</option>
+                        <option value="norte">Norte</option>
+                        <option value="este">Este</option>
+                        <option value="oeste">Oeste</option>
+                        <option value="sur">Sur</option>
+                        <option value="centro">Centro</option>
+                    </select>
+                )}
 
                 <select value={salud} onChange={(e) => setSalud(e.target.value)} className="rounded-full bg-white border border-[#E5E7EB] px-3 py-1.5 text-sm">
                     <option value="todas">Salud: todas</option>
@@ -211,7 +280,9 @@ export default function MascotasPage() {
                     })}
                     {pets.length === 0 && (
                         <div className="text-sm text-[#2B2A55] col-span-full">
-                            No hay resultados con los filtros actuales.
+                            {userProfile?.rol === 'fundacion' 
+                                ? 'Aún no has registrado mascotas en tu fundación.'
+                                : 'No hay resultados con los filtros actuales.'}
                         </div>
                     )}
                 </section>

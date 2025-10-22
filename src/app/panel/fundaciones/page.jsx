@@ -8,7 +8,7 @@ export default function SolicitudesFundaciones() {
 
 
             {/* Contenido principal */}
-            <div className="relative z-10 flex flex-col items-center" > 
+            <div className="relative z-10 flex flex-col items-center mt-8" > 
                 <p className="text-xl font-bold text-[#DD944A]">Solicitudes de fundaciones</p>
                 <SolicitudesFundacionesList />
             </div>

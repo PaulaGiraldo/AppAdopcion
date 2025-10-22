@@ -16,10 +16,9 @@ const norm15 = (n) => clamp(Number(n ?? 0), 1, 5);
 const W = {
   HEALTH_MAX:       25,
   AGE_MAX:          15,
-  CARETAKER_MAX:    10,
   SIZE_MAX:          8,
   TIME_LISTED_MAX:  20,
-  STALENESS_MAX:     5,
+  STALENESS_MAX:    15,
   COMPAT_MAX:       12,
   TRAITS_MAX:        5,
 };
@@ -72,15 +71,11 @@ export function computeUrgency(pet, now = new Date()) {
     agePoints = t * W.AGE_MAX;
   }
 
-  // 3) Responsable (0..10)
-  const tipoResp = norm(pet?.responsableDenorm?.tipo || pet?.responsable?.tipo);
-  const caretakerPoints = (tipoResp && tipoResp !== 'fundacion') ? W.CARETAKER_MAX : 0;
-
-  // 4) Tamaño (0..8)
+  // 3) Tamaño (0..8)
   const sizeKey = norm(pet?.tamano || pet?.tamaño);
   const sizePoints = SIZE_POINTS[sizeKey] ?? 0;
 
-  // 5) Tiempo listado (0..20) — 180 días = máximo
+  // 4) Tiempo listado (0..20) — 180 días = máximo
   let timeListedPoints = 0;
   const createdAt = anyToDate(pet?.fechaCreacion);
   if (createdAt) {
@@ -89,7 +84,7 @@ export function computeUrgency(pet, now = new Date()) {
     timeListedPoints = t * W.TIME_LISTED_MAX;
   }
 
-  // 6) Desactualización (0..5) — 60 días sin actualizar = máximo
+  // 5) Desactualización (0..5) — 60 días sin actualizar = máximo
   let stalenessPoints = 0;
   const updatedAt = anyToDate(pet?.fechaActualizacion);
   if (updatedAt) {
@@ -98,7 +93,7 @@ export function computeUrgency(pet, now = new Date()) {
     stalenessPoints = t * W.STALENESS_MAX;
   }
 
-  // 7) Compatibilidad (0..12) — promedio 1..5 (bajo = +puntos)
+  // 6) Compatibilidad (0..12) — promedio 1..5 (bajo = +puntos)
   const comp = pet?.compatibilidad || {};
   const keys = ['adultos', 'ninos', 'niños', 'otrosAnimales', 'otrosPerros'];
   const vals = keys
@@ -112,7 +107,7 @@ export function computeUrgency(pet, now = new Date()) {
     compatPoints = t * W.COMPAT_MAX;
   }
 
-  // 8) Rasgos (0..5) — reactividad y miedosidad elevan urgencia si >3
+  // 7) Rasgos (0..5) — reactividad y miedosidad elevan urgencia si >3
   const pers = pet?.personalidad || {};
   const reactividad = norm15(pers.reactividad);
   const miedosidad = norm15(pers.miedosidad);
@@ -123,7 +118,6 @@ export function computeUrgency(pet, now = new Date()) {
   const score =
     healthPoints +
     agePoints +
-    caretakerPoints +
     sizePoints +
     timeListedPoints +
     stalenessPoints +
