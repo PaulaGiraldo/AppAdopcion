@@ -47,12 +47,12 @@ export default function AnimalCard({
         </div>
       </div>
 
-      {/* Vista de condición y urgencia para desarrollo */}
+      {/* Vista de condición y urgencia para desarrollo} 
       <div className={`flex items-center justify-between px-1 text-xs ${chipTextCls}`}>
         <span>Urgencia: {pet.urgencia ?? 0}</span>
         {isSick && <span>Condición médica</span>}
       </div>
-
+        */}
     </div>
   );
 }

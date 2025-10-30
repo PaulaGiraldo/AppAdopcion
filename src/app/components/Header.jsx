@@ -216,7 +216,8 @@ export default function Header() {
                                     </button>
 
                                     <Dropdown open={open === 'user'} onClose={closeAll} align="right">
-                                        <MenuItem href="/editar-perfil-fundacion">Ver perfil</MenuItem>
+                                        <MenuItem href="/editar-perfil">Ver perfil privado</MenuItem>
+                                        <MenuItem href="/sobre-fundacion">Ver perfil público</MenuItem>
                                         <MenuItem onClick={logout}>Cerrar sesión</MenuItem>
                                     </Dropdown>
                                 </div>

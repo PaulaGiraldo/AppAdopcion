@@ -3,16 +3,50 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { db } from '@/lib/firebase/config';
+import { useRouter } from 'next/navigation';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth, db } from '@/lib/firebase/config';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import FloatingLabelInput from '@/app/components/LabelInput';
 
 const ABOUT_REF = doc(db, 'paginas', 'iFPkiZEMp25yyPqRPUqz');
 
 export default function AboutContent({ edit = false }) {
-    const [data, setData] = useState({});
+    const router = useRouter();
+    const [data, setData] = useState({
+        queSomos: '',
+        mision: '',
+        telefono: '',
+        correo: '',
+        web: ''
+    });
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    
+    // Estado de autenticación
+    const [userProfile, setUserProfile] = useState(null);
+    const [authLoading, setAuthLoading] = useState(true);
+
+    // Cargar perfil de usuario
+    useEffect(() => {
+        const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+            if (firebaseUser) {
+                try {
+                    const userDoc = await getDoc(doc(db, 'usuarios', firebaseUser.uid));
+                    if (userDoc.exists()) {
+                        setUserProfile(userDoc.data());
+                    }
+                } catch (error) {
+                    console.error('Error al cargar perfil:', error);
+                }
+            } else {
+                setUserProfile(null);
+            }
+            setAuthLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, []);
 
     useEffect(() => {
         (async () => {
@@ -20,7 +54,13 @@ export default function AboutContent({ edit = false }) {
                 const snap = await getDoc(ABOUT_REF);
                 if (snap.exists()) {
                     const v = snap.data();
-                    setData({ ...v });
+                    setData({
+                        queSomos: v.queSomos || '',
+                        mision: v.mision || '',
+                        telefono: v.telefono || '',
+                        correo: v.correo || '',
+                        web: v.web || ''
+                    });
                 }
             } catch (e) {
                 console.warn('No se pudo cargar /sobreNosotros:', e);
@@ -58,7 +98,7 @@ export default function AboutContent({ edit = false }) {
             <textarea
                 name={name}
                 rows={rows}
-                value={value}
+                value={value || ''}
                 onChange={onChange}
                 disabled={disabled}
                 className="w-full rounded-2xl border border-[#B6D8FF] px-4 py-3 text-sm text-[#2B2A55] bg-white/90 disabled:bg-white"
@@ -68,9 +108,35 @@ export default function AboutContent({ edit = false }) {
 
     return (
         <main className="max-w-6xl mx-auto px-4 md:px-6 py-8">
-            <h1 className="text-center text-2xl md:text-3xl font-semibold text-[#DD944A] mb-6">
-                Sobre nosotros
-            </h1>
+            {/* Header con título y botón de editar */}
+            <div className="flex justify-between items-center mb-6">
+                <h1 className="text-2xl md:text-3xl font-semibold text-[#DD944A]">
+                    Sobre nosotros
+                </h1>
+
+                {/* Botón de editar solo para admin y solo en modo vista */}
+                {!edit && userProfile?.rol === 'admin' && !authLoading && (
+                    <button
+                        onClick={() => router.push('/sobre-nosotros/editar')}
+                        className="flex items-center gap-2 bg-[#6AB9F7] text-[#2B2A55] px-4 py-2 rounded-full hover:bg-[#2B2A55] transition cursor-pointer"
+                    >
+                        <svg
+                            className="w-5 h-5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                            />
+                        </svg>
+                        Editar Página
+                    </button>
+                )}
+            </div>
 
             {/* Grid 3 columnas en desktop, 1 en móvil */}
             <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -229,7 +295,7 @@ export default function AboutContent({ edit = false }) {
                                 <FloatingLabelInput
                                     label="Teléfono"
                                     name="telefono"
-                                    type="string"
+                                    type="text"
                                     value={data.telefono}
                                     onChange={(e) => setData((p) => ({ ...p, telefono: e.target.value }))}
                                 />
@@ -243,7 +309,7 @@ export default function AboutContent({ edit = false }) {
                                 <FloatingLabelInput
                                     label="Web"
                                     name="web"
-                                    type="string"
+                                    type="text"
                                     value={data.web}
                                     onChange={(e) => setData((p) => ({ ...p, web: e.target.value }))}
                                 />

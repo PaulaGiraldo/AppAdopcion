@@ -1,0 +1,47 @@
+config:
+  target: "http://localhost:3000"   
+  phases:
+    - duration: 60
+      arrivalRate: 5
+      name: "Suave"
+    - duration: 90
+      arrivalRate: 10
+      rampTo: 30
+      name: "Rampa"
+    - duration: 60
+      arrivalRate: 50
+      name: "Pico"
+  defaults:
+    headers:
+      Content-Type: "application/json"
+scenarios:
+  - name: "Correo de respuesta a comentario"
+    flow:
+      - post:
+          url: "/api/reply-comentario"
+          json:
+            to: "usuario{{ $randomNumber(1,1000) }}@demo.test"
+            nombre: "Test {{ $randomString(6) }}"
+            subject: "Respuesta comentario"
+            message: "Gracias por tu comentario {{ $randomString(8) }}"
+            radicado: "RAD-{{ $randomNumber(1000,9999) }}"
+      - think: 1
+  - name: "Notificación de estado (POST)"
+    flow:
+      - post:
+          url: "/api/notify-estado"
+          json:
+            to: "fundacion{{ $randomNumber(1,1000) }}@demo.test"
+            nombre: "Fundación {{ $randomString(5) }}"
+            estado: "{{ $pickRandom(['activo','inactivo']) }}"
+      - think: 1
+      - get:
+          url: "/api/notify-estado"
+  - name: "Enviar aceptación a fundación"
+    flow:
+      - post:
+          url: "/api/enviar-aceptacion-fundacion"
+          json:
+            email: "fundacion{{ $randomNumber(1,1000) }}@demo.test"
+            nombreFundacion: "Fundación {{ $randomString(5) }}"
+            passwordTemporal: "Tmp{{ $randomNumber(100000,999999) }}"
