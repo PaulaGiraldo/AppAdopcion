@@ -1,304 +1,516 @@
-'use client'; 
-import { useEffect, useMemo, useState } from 'react'; 
-import { collection, query, where, getDocs, getCountFromServer, } from 'firebase/firestore'; 
-import { db } from '@/lib/firebase/config'; 
+'use client';
 
-/* --------------------------- configuración/tokens --------------------------- */ 
-const URGENT_THRESHOLD = 70; 
+import { useEffect, useMemo, useState } from 'react';
+import {
+  collection,
+  collectionGroup,
+  getCountFromServer,
+  getDocs,
+  query,
+  where,
+  Timestamp,
+} from 'firebase/firestore';
+import { db } from '../../lib/firebase/config';
 
-/* ------------------------------- utilidades -------------------------------- */ 
-function startOfDay(d) { 
-  const x = new Date(d); 
-  x.setHours(0, 0, 0, 0); 
-  return x; 
-} 
+/**********************
+ * Config
+ **********************/
+const URGENT_THRESHOLD = 70;
 
-function now() { 
-  return new Date(); 
-} 
+/**********************
+ * Helpers de fecha (UTC)
+ **********************/
+function startOfDayUTC(d) {
+  const dt = new Date(d);
+  dt.setUTCHours(0, 0, 0, 0);
+  return dt;
+}
 
-function getRange(filter) { 
-  // 7d | 30d | all -> {start: Date|null, end: Date} 
-  const end = now(); 
-  if (filter === '7d') { 
-    const start = new Date(end); 
-    start.setDate(end.getDate() - 6); 
-    return { start: startOfDay(start), end }; 
-  } 
-  if (filter === '30d') { 
-    const start = new Date(end); 
-    start.setDate(end.getDate() - 29); 
-    return { start: startOfDay(start), end }; 
-  } 
-  return { start: null, end }; 
-} 
+function endOfDayUTC(d) {
+  const dt = new Date(d);
+  dt.setUTCHours(23, 59, 59, 999);
+  return dt;
+}
 
-async function safeCount(q) { 
-  try { 
-    const snap = await getCountFromServer(q); 
-    return snap.data().count || 0; 
-  } catch { 
-    const snap = await getDocs(q); 
-    return snap.size || 0; 
-  } 
-} 
+/**
+ * Genera rangos [start,end] en UTC según "period".
+ * period: 'now' | '7d' | '30d' | '90d' | 'all'
+ */
+function makeRange(period) {
+  const now = new Date();
+  const end = endOfDayUTC(now);
 
-/* ---------------------------- consultas por KPI ---------------------------- */ 
-async function countAdoptados(range) { 
-  try { 
-    const base = collection(db, 'adopciones'); 
-    const conds = []; 
-    if (range.start) conds.push(where('fechaAdopcion', '>=', range.start)); 
-    conds.push(where('fechaAdopcion', '<=', range.end)); 
-    return await safeCount(query(base, ...conds)); 
-  } catch { 
-    return 0; 
-  } 
-} 
-
-async function countVisitasFund(range) { 
-  try { 
-    const base = collection(db, 'visitasFundaciones'); 
-    const conds = []; 
-    if (range.start) conds.push(where('createdAt', '>=', range.start)); 
-    conds.push(where('createdAt', '<=', range.end)); 
-    return await safeCount(query(base, ...conds)); 
-  } catch { 
-    return 0; 
-  } 
-} 
-
-async function countFavoritos(range) {
-  try {
-    // Primero obtener todos los usuarios
-    const usersSnapshot = await getDocs(collection(db, 'usuarios'));
-    let totalFavoritos = 0;
-    
-    // Contar favoritos de cada usuario
-    for (const userDoc of usersSnapshot.docs) {
-      const favoritosRef = collection(db, 'usuarios', userDoc.id, 'favoritos');
-      const conds = [];
-      
-      if (range.start) conds.push(where('addedAt', '>=', range.start));
-      conds.push(where('addedAt', '<=', range.end));
-      
-      const q = query(favoritosRef, ...conds);
-      const count = await safeCount(q);
-      totalFavoritos += count;
-    }
-    
-    return totalFavoritos;
-  } catch (error) {
-    console.error('Error contando favoritos:', error);
-    return 0;
+  if (period === 'now') {
+    return {
+      label: 'Actual',
+      start: null,
+      end: null,
+      isNow: true,
+    };
   }
-} 
 
-async function countUrgentes(range) {
+  if (period === 'all') {
+    return {
+      label: 'Histórico',
+      start: null,
+      end: Timestamp.fromDate(end),
+      isNow: false,
+    };
+  }
+
+  const days = period === '7d' ? 7 : period === '30d' ? 30 : 90;
+  const start = startOfDayUTC(new Date(end.getTime() - (days - 1) * 24 * 60 * 60 * 1000));
+
+  return {
+    label: `Últimos ${days} días`,
+    start: Timestamp.fromDate(start),
+    end: Timestamp.fromDate(end),
+    isNow: false,
+  };
+}
+
+/**
+ * Rango anterior inmediatamente adyacente con misma duración.
+ * Si el rango es "all" o "now", no hay anterior.
+ */
+function prevOf(range, period) {
+  if (period === 'all' || period === 'now' || !range.start) return null;
+  const currStart = range.start.toDate();
+  const currEnd = range.end.toDate();
+
+  const durationMs = currEnd.getTime() - currStart.getTime() + 1;
+  const prevEnd = new Date(currStart.getTime() - 1);
+  const prevStart = new Date(prevEnd.getTime() - durationMs + 1);
+
+  return {
+    start: Timestamp.fromDate(startOfDayUTC(prevStart)),
+    end: Timestamp.fromDate(endOfDayUTC(prevEnd)),
+  };
+}
+
+/**********************
+ * Conteos con Firestore
+ **********************/
+async function safeCount(qb, setIndexWarning) {
   try {
-    const base = collection(db, 'mascotas');
-    const conds = [
-      // 1. Urgencia mayor o igual al threshold (70)
-      where('urgencia', '>=', URGENT_THRESHOLD),
-      
-      // 2. Excluir animales ya adoptados
-      where('estado', 'in', ['en adopcion']),
-    ];
-    
-    // 3. Filtrar por rango de tiempo (usando fechaCreacion)
-    if (range.start) conds.push(where('fechaCreacion', '>=', range.start));
-    conds.push(where('fechaCreacion', '<=', range.end));
-    
-    return await safeCount(query(base, ...conds));
-  } catch (error) {
-    console.error('Error contando urgentes:', error);
-    return 0;
+    const snap = await getCountFromServer(qb);
+    return snap.data().count || 0;
+  } catch (err) {
+    setIndexWarning((prev) => prev || 'Falta un índice o hay un campo sin tipar correctamente. Revisa la consola de Firebase para crear el índice sugerido.');
+    console.error('[safeCount] Consulta sin índice o inválida:', err);
+    return null;
   }
 }
 
-async function countAccionesFund(range) { 
-  try { 
-    const base = collection(db, 'acciones'); 
-    const conds = [where('actorRol', '==', 'fundacion')]; 
-    if (range.start) conds.push(where('createdAt', '>=', range.start)); 
-    conds.push(where('createdAt', '<=', range.end)); 
-    return await safeCount(query(base, ...conds)); 
-  } catch { 
-    return 0; 
-  } 
-} 
+/** Mascotas en adopción ACTUALES (sin filtro de fecha) */
+async function countMascotasEnAdopcionActuales(setIndexWarning) {
+  const base = collection(db, 'mascotas');
+  const conds = [where('estado', '==', 'en adopcion')];
+  return safeCount(query(base, ...conds), setIndexWarning);
+}
 
-async function countInteracciones(range) { 
-  try { 
-    const base = collection(db, 'interacciones'); 
-    const conds = []; 
-    if (range.start) conds.push(where('createdAt', '>=', range.start)); 
-    conds.push(where('createdAt', '<=', range.end)); 
-    return await safeCount(query(base, ...conds)); 
-  } catch { 
-    return 0; 
-  } 
-} 
+/** Mascotas en adopción (opcional por rango usando fechaActualizacion) */
+async function countMascotasEnAdopcion(range, setIndexWarning) {
+  if (range.isNow) {
+    return countMascotasEnAdopcionActuales(setIndexWarning);
+  }
 
-/* --------------------------------- UI bits --------------------------------- */ 
-function cx(...arr) { 
-  return arr.filter(Boolean).join(' '); 
-} 
+  const base = collection(db, 'mascotas');
+  const conds = [where('estado', '==', 'en adopcion')];
+  if (range.start) {
+    conds.push(where('fechaActualizacion', '>=', range.start));
+    conds.push(where('fechaActualizacion', '<=', range.end));
+  }
+  return safeCount(query(base, ...conds), setIndexWarning);
+}
 
-function StatsCard({ label, value, theme = 'blue' }) { 
-  const themeCls = { 
-    blue: 'bg-[url("/bluespots.svg")] text-[#FFE68E]', 
-    orange: 'bg-[url("/orangespots.svg")] text-[#FFE68E]', 
-    light: 'bg-[url("/lightbluespots.svg")] text-[#2B2A55]', 
-  }[theme]; 
+/** Urgentes ACTUALES (en adopción ahora mismo) */
+async function countUrgentesActuales(setIndexWarning) {
+  const base = collection(db, 'mascotas');
+  const conds = [
+    where('estado', '==', 'en adopcion'),
+    where('urgencia', '>=', URGENT_THRESHOLD),
+  ];
+  return safeCount(query(base, ...conds), setIndexWarning);
+}
 
-  return ( 
-    <div className={cx( 
-      'rounded-2xl p-5 min-h-[110px] bg-cover bg-center border', 
-      theme === 'light' ? 'border-[#B6D8FF]' : 'border-transparent', 
-      themeCls 
-    )}> 
-      <div className={cx('text-sm font-semibold', theme === 'light' ? 'text-[#2B2A55]' : 'text-white/90')}> 
-        {label} 
-      </div> 
-      <div className="mt-2 text-4xl font-extrabold leading-none">{value}</div> 
-    </div> 
-  ); 
-} 
+/** Urgentes (urgencia >= threshold y en adopción) */
+async function countUrgentes(range, setIndexWarning) {
+  if (range.isNow) {
+    return countUrgentesActuales(setIndexWarning);
+  }
 
-export default function EstadisticasPage() { 
-  const [filter, setFilter] = useState('7d'); // '7d' | '30d' | 'all' 
-  const [loading, setLoading] = useState(false); 
-  const [kpi, setKpi] = useState({ 
-    adoptados: 0, 
-    visitas: 0, 
-    favoritos: 0, 
-    urgentes: 0, 
-    acciones: 0, 
-    interacciones: 0, 
-  }); 
+  const base = collection(db, 'mascotas');
+  const conds = [
+    where('estado', '==', 'en adopcion'),
+    where('urgencia', '>=', URGENT_THRESHOLD),
+  ];
+  if (range.start) {
+    conds.push(where('fechaActualizacion', '>=', range.start));
+    conds.push(where('fechaActualizacion', '<=', range.end));
+  }
+  return safeCount(query(base, ...conds), setIndexWarning);
+}
 
-  const range = useMemo(() => getRange(filter), [filter]); 
-  const theme = filter === '7d' ? 'blue' : filter === '30d' ? 'orange' : 'light'; 
+/** Adopciones HISTÓRICAS (todas las adoptadas sin filtro de fecha) */
+async function countAdopcionesHistoricas(setIndexWarning) {
+  const base = collection(db, 'mascotas');
+  const conds = [where('estado', '==', 'adoptado')];
+  return safeCount(query(base, ...conds), setIndexWarning);
+}
 
-  useEffect(() => { 
-    let active = true; 
-    (async () => { 
-      setLoading(true); 
-      try { 
-        const [ 
-          adoptados, 
-          visitas, 
-          favoritos, 
-          urgentes, 
-          acciones, 
-          interacciones, 
-        ] = await Promise.all([ 
-          countAdoptados(range), 
-          countVisitasFund(range), 
-          countFavoritos(range), 
-          countUrgentes(range), 
-          countAccionesFund(range), 
-          countInteracciones(range), 
-        ]); 
+/** Adopciones en el período (usa fechaAdopcion) */
+async function countAdopciones(range, setIndexWarning) {
+  if (range.isNow) {
+    return countAdopcionesHistoricas(setIndexWarning);
+  }
 
-        if (active) { 
-          setKpi({ 
-            adoptados, 
-            visitas, 
-            favoritos, 
-            urgentes, 
-            acciones, 
-            interacciones 
-          }); 
-        } 
-      } catch (error) { 
-        console.error('Error cargando estadísticas:', error); 
-      } finally { 
-        if (active) setLoading(false); 
-      } 
-    })(); 
+  const base = collection(db, 'mascotas');
+  const conds = [where('estado', '==', 'adoptado')];
+  if (range.start) {
+    conds.push(where('fechaAdopcion', '>=', range.start));
+    conds.push(where('fechaAdopcion', '<=', range.end));
+  }
+  return safeCount(query(base, ...conds), setIndexWarning);
+}
 
-    return () => { 
-      active = false; 
-    }; 
-  }, [range]); 
+/** Favoritos ACTUALES (todos sin filtro de fecha) */
+async function countFavoritosActuales(setIndexWarning) {
+  const base = collectionGroup(db, 'favoritos');
+  return safeCount(query(base), setIndexWarning);
+}
 
-  const downloadReport = () => { 
-    const rangeText = filter === 'all' 
-      ? 'Histórico' 
-      : `${range.start?.toISOString().slice(0,10) || ''} - ${range.end.toISOString().slice(0,10)}`;
-    
-    const rows = [ 
-      ['Rango', rangeText],
-      ['Animales adoptados', kpi.adoptados], 
-      ['Visitas a las fundaciones', kpi.visitas], 
-      ['Animales añadidos a favoritos', kpi.favoritos], 
-      ['Animales en adopción urgente', kpi.urgentes], 
-      ['Acciones de las fundaciones', kpi.acciones], 
-      ['Interacciones con publicaciones', kpi.interacciones], 
-    ]; 
+/** Favoritos usando collectionGroup en todas las subcolecciones /favoritos */
+async function countFavoritos(range, setIndexWarning) {
+  if (range.isNow) {
+    return countFavoritosActuales(setIndexWarning);
+  }
 
-    const csv = rows.map(r => r.join(',')).join('\n'); 
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); 
-    const url = URL.createObjectURL(blob); 
-    const a = document.createElement('a'); 
-    a.href = url; 
-    const fname = `informe_${filter}_${new Date().toISOString().slice(0,10)}.csv`; 
-    a.setAttribute('download', fname); 
-    a.click(); 
-    URL.revokeObjectURL(url); 
-  }; 
+  const base = collectionGroup(db, 'favoritos');
+  const conds = [];
+  if (range.start) {
+    conds.push(where('addedAt', '>=', range.start));
+    conds.push(where('addedAt', '<=', range.end));
+  }
+  return safeCount(query(base, ...conds), setIndexWarning);
+}
 
-  return ( 
-    <main className="max-w-6xl mx-auto px-4 py-6"> 
-      {/* barra superior */} 
-      <div className="flex items-center justify-between gap-4"> 
-        <button 
-          onClick={downloadReport} 
-          className="rounded-full bg-[#F5C676] text-[#2B2A55] px-5 py-2 text-sm font-semibold hover:bg-[#f0b85a] transition cursor-pointer" 
-        > 
-          Descargar informe 
-        </button> 
-        
-        <div className="flex items-center gap-2"> 
-          {[ 
-            { id: '7d', label: '7 días' }, 
-            { id: '30d', label: '30 días' }, 
-            { id: 'all', label: 'Histórico' }, 
-          ].map(opt => ( 
-            <button 
-              key={opt.id} 
-              onClick={() => setFilter(opt.id)} 
-              className={cx( 
-                'rounded-full px-4 py-2 text-sm border transition cursor-pointer', 
-                filter === opt.id 
-                  ? 'bg-[#6AB9F7] text-[#2B2A55] border-[#6AB9F7]' 
-                  : 'bg-white text-[#2B2A55] border-[#B6D8FF] hover:bg-[#F5FAFF]' 
-              )} 
-            > 
-              {opt.label} 
-            </button> 
-          ))} 
-        </div> 
-      </div> 
+/** Adoptados por urgencia HISTÓRICOS */
+async function countAdoptedByUrgencyHistorico(urgent, setIndexWarning) {
+  const base = collection(db, 'mascotas');
+  const op = urgent ? '>=' : '<';
+  const conds = [where('estado', '==', 'adoptado'), where('urgencia', op, URGENT_THRESHOLD)];
+  return safeCount(query(base, ...conds), setIndexWarning);
+}
 
-      <h1 className="text-center text-[#D89A4A] text-xl font-bold mt-4 mb-6"> 
-        Resumen de la página 
-      </h1> 
+/** Adoptados por urgencia en el período */
+async function countAdoptedByUrgency(range, urgent, setIndexWarning) {
+  if (range.isNow) {
+    return countAdoptedByUrgencyHistorico(urgent, setIndexWarning);
+  }
 
-      {loading ? ( 
-        <div className="text-center text-sm text-[#2B2A55] py-10">Cargando…</div> 
-      ) : ( 
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"> 
-          <StatsCard theme={theme} label="Animales adoptados" value={kpi.adoptados} /> 
-          <StatsCard theme={theme} label="Visitas a las fundaciones" value={kpi.visitas} /> 
-          <StatsCard theme={theme} label="Animales añadidos a favoritos" value={kpi.favoritos} /> 
-          <StatsCard theme={theme} label="Animales en adopción urgente" value={kpi.urgentes} /> 
-          <StatsCard theme={theme} label="Acciones de las fundaciones" value={kpi.acciones} /> 
-          <StatsCard theme={theme} label="Interacciones con publicaciones" value={kpi.interacciones} /> 
-        </section> 
-      )} 
-    </main> 
-  ); 
+  const base = collection(db, 'mascotas');
+  const op = urgent ? '>=' : '<';
+  const conds = [where('estado', '==', 'adoptado'), where('urgencia', op, URGENT_THRESHOLD)];
+  if (range.start) {
+    conds.push(where('fechaAdopcion', '>=', range.start));
+    conds.push(where('fechaAdopcion', '<=', range.end));
+  }
+  return safeCount(query(base, ...conds), setIndexWarning);
+}
+
+/** Publicadas HISTÓRICAS por urgencia (todas) */
+async function countPublishedByUrgencyHistorico(urgent, setIndexWarning) {
+  const op = urgent ? '>=' : '<';
+  const base = collection(db, 'mascotas');
+
+  // Todas las mascotas con la urgencia correspondiente (adoptadas + en adopción)
+  const condsAdopt = [
+    where('estado', '==', 'adoptado'),
+    where('urgencia', op, URGENT_THRESHOLD),
+  ];
+  const adoptadas = await safeCount(query(base, ...condsAdopt), setIndexWarning);
+
+  const condsEnAdop = [
+    where('estado', '==', 'en adopcion'),
+    where('urgencia', op, URGENT_THRESHOLD),
+  ];
+  const enAdopcion = await safeCount(query(base, ...condsEnAdop), setIndexWarning);
+
+  if (adoptadas === null || enAdopcion === null) return null;
+  return adoptadas + enAdopcion;
+}
+
+/**
+ * Publicadas/visibles por urgencia en el período (denominador de la tasa):
+ * Para períodos cortos: cuenta todas las mascotas que estaban disponibles
+ * al inicio del período O fueron adoptadas durante el período.
+ */
+async function countPublishedByUrgency(range, urgent, setIndexWarning) {
+  if (range.isNow) {
+    return countPublishedByUrgencyHistorico(urgent, setIndexWarning);
+  }
+
+  const op = urgent ? '>=' : '<';
+  const base = collection(db, 'mascotas');
+
+  // Mascotas que fueron adoptadas en el período
+  const condsAdopt = [
+    where('estado', '==', 'adoptado'),
+    where('urgencia', op, URGENT_THRESHOLD),
+  ];
+  if (range.start) {
+    condsAdopt.push(where('fechaAdopcion', '>=', range.start));
+    condsAdopt.push(where('fechaAdopcion', '<=', range.end));
+  }
+  const adoptadas = await safeCount(query(base, ...condsAdopt), setIndexWarning);
+
+  // Mascotas actualmente en adopción con esa urgencia
+  // (que estaban disponibles durante el período)
+  const condsEnAdop = [
+    where('estado', '==', 'en adopcion'),
+    where('urgencia', op, URGENT_THRESHOLD),
+  ];
+  const enAdop = await safeCount(query(base, ...condsEnAdop), setIndexWarning);
+
+  if (enAdop === null || adoptadas === null) return null;
+  return enAdop + adoptadas;
+}
+
+/**********************
+ * Util para Δ% y tasas
+ **********************/
+function computeDelta(curr, prev) {
+  if (prev === null || prev === 0 || curr === null) return null;
+  return ((curr - prev) / prev) * 100;
+}
+function computeRate(num, den) {
+  if (num === null || den === null || den === 0) return null;
+  return Math.round((num / den) * 1000) / 10;
+}
+
+/**********************
+ * CSV Export
+ **********************/
+function exportCSV({ periodLabel, range, prevRange, stats }) {
+  const lines = [];
+  const fmt = (x) => (x === null || x === undefined ? '' : String(x));
+  const ts = (t) => (t ? t.toDate().toISOString().slice(0, 10) : '—');
+
+  lines.push(`Periodo,${periodLabel}`);
+  lines.push(`Desde,${ts(range.start)}`);
+  lines.push(`Hasta,${ts(range.end)}`);
+  lines.push('');
+
+  lines.push('Métrica,Actual,Anterior,Delta (%)');
+  for (const row of stats) {
+    const deltaStr = row.delta == null ? '' : row.delta.toFixed(2);
+    lines.push(`${row.label},${fmt(row.curr)},${fmt(row.prev)},${deltaStr}`);
+  }
+
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `reporte-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**********************
+ * UI
+ **********************/
+function cx(...arr) {
+  return arr.filter(Boolean).join(' ');
+}
+function StatsCard({ s, theme = 'blue', prevRange = null, isNow = false }) {
+  const bgMap = {
+    blue: 'bg-[url("/bluespots.svg")]',
+    orange: 'bg-[url("/orangespots.svg")]',
+    light: 'bg-[url("/lightbluespots.svg")]',
+    yellow: 'bg-[url("/yellowspots.svg")]',
+  }[theme];
+
+
+  const labelCls = theme === 'blue' ? 'text-white' : 'text-slate-800';
+  const valueCls = theme === 'blue' ? 'text-white' : 'text-slate-900';
+  const prevCls = theme === 'blue' ? 'text-white/90' : 'text-slate-700';
+  const deltaCls = theme === 'blue' ? 'text-white/90' : 'text-slate-700';
+
+  const renderDelta = () => {
+    if (s.delta == null) return '';
+    const symbol = s.delta > 0 ? '▲' : s.delta < 0 ? '▼' : '▬';
+    const abs = Math.abs(s.delta).toFixed(1);
+    const srLabel = s.delta > 0 ? `Aumento ${abs} por ciento` : s.delta < 0 ? `Descenso ${abs} por ciento` : `Sin cambio`;
+
+    return (
+      <span className={cx('inline-flex items-center gap-1 font-medium', deltaCls)} aria-label={srLabel}>
+        <span aria-hidden="true" className="text-sm leading-none">{symbol}</span>
+        <span>{abs}%</span>
+      </span>
+    );
+  };
+
+  return (
+    <div className={cx('rounded-2xl p-5 min-h-[110px] bg-cover bg-center text-center', bgMap)}>
+      <div className={cx('text-md font-semibold', labelCls)}>{s.label}</div>
+
+      <div className={cx('mt-1 text-2xl font-semibold', valueCls)}>
+        {s.curr === null ? '—' : s.curr}
+      </div>
+
+      <div className={cx('text-sm mt-1', prevCls)}>
+        {prevRange ? (
+          <>
+            Anterior: <span className="font-medium">{s.prev ?? '—'}</span>{' '}
+            {renderDelta()}
+          </>
+        ) : (
+          'Sin período anterior'
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function EstadisticasPage() {
+  const [period, setPeriod] = useState('now');
+  const range = useMemo(() => makeRange(period), [period]);
+  const prevRange = useMemo(() => prevOf(range, period), [range, period]);
+  const theme = period === 'now' ? 'yellow' : period === '7d' ? 'blue' : period === '30d' ? 'orange' : 'light';
+
+  const [indexWarning, setIndexWarning] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const [adopciones, setAdopciones] = useState({ curr: null, prev: null, delta: null });
+  const [enAdopcion, setEnAdopcion] = useState({ curr: null, prev: null, delta: null });
+  const [urgentes, setUrgentes] = useState({ curr: null, prev: null, delta: null });
+  const [favoritos, setFavoritos] = useState({ curr: null, prev: null, delta: null });
+  const [rateUrg, setRateUrg] = useState({ curr: null, prev: null, delta: null });
+  const [rateNoUrg, setRateNoUrg] = useState({ curr: null, prev: null, delta: null });
+
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    setIndexWarning('');
+
+    async function run() {
+      const [aC, eC, uC, fC] = await Promise.all([
+        countAdopciones(range, setIndexWarning),
+        countMascotasEnAdopcion(range, setIndexWarning),
+        countUrgentes(range, setIndexWarning),
+        countFavoritos(range, setIndexWarning),
+      ]);
+
+      const [adoptedUrgC, pubUrgC, adoptedNoUrgC, pubNoUrgC] = await Promise.all([
+        countAdoptedByUrgency(range, true, setIndexWarning),
+        countPublishedByUrgency(range, true, setIndexWarning),
+        countAdoptedByUrgency(range, false, setIndexWarning),
+        countPublishedByUrgency(range, false, setIndexWarning),
+      ]);
+      const rateUrgC = computeRate(adoptedUrgC, pubUrgC);
+      const rateNoUrgC = computeRate(adoptedNoUrgC, pubNoUrgC);
+
+      let aP = null, eP = null, uP = null, fP = null;
+      let adoptedUrgP = null, pubUrgP = null, adoptedNoUrgP = null, pubNoUrgP = null;
+      if (prevRange) {
+        [aP, eP, uP, fP] = await Promise.all([
+          countAdopciones(prevRange, setIndexWarning),
+          countMascotasEnAdopcion(prevRange, setIndexWarning),
+          countUrgentes(prevRange, setIndexWarning),
+          countFavoritos(prevRange, setIndexWarning),
+        ]);
+        [adoptedUrgP, pubUrgP, adoptedNoUrgP, pubNoUrgP] = await Promise.all([
+          countAdoptedByUrgency(prevRange, true, setIndexWarning),
+          countPublishedByUrgency(prevRange, true, setIndexWarning),
+          countAdoptedByUrgency(prevRange, false, setIndexWarning),
+          countPublishedByUrgency(prevRange, false, setIndexWarning),
+        ]);
+      }
+
+      if (!mounted) return;
+
+      const aD = computeDelta(aC, aP);
+      const eD = computeDelta(eC, eP);
+      const uD = computeDelta(uC, uP);
+      const fD = computeDelta(fC, fP);
+
+      setAdopciones({ curr: aC, prev: aP, delta: aD });
+      setEnAdopcion({ curr: eC, prev: eP, delta: eD });
+      setUrgentes({ curr: uC, prev: uP, delta: uD });
+      setFavoritos({ curr: fC, prev: fP, delta: fD });
+
+      const rateUrgP = computeRate(adoptedUrgP, pubUrgP);
+      const rateNoUrgP = computeRate(adoptedNoUrgP, pubNoUrgP);
+      setRateUrg({ curr: rateUrgC, prev: rateUrgP, delta: computeDelta(rateUrgC, rateUrgP) });
+      setRateNoUrg({ curr: rateNoUrgC, prev: rateNoUrgP, delta: computeDelta(rateNoUrgC, rateNoUrgP) });
+
+      setLoading(false);
+    }
+
+    run();
+    return () => { mounted = false; };
+  }, [period, range, prevRange]);
+
+  const stats = [
+    { key: 'enAdopcion', label: period === 'now' ? 'Mascotas actualmente en adopción' : 'Mascotas en adopción', ...enAdopcion },
+    { key: 'urgentes', label: period === 'now' ? 'Urgentes actualmente' : 'Urgentes', ...urgentes },
+    { key: 'adopciones', label: period === 'now' ? 'Total adopciones (histórico)' : 'Adopciones', ...adopciones },
+    { key: 'favoritos', label: period === 'now' ? 'Total favoritos actuales' : 'Favoritos añadidos', ...favoritos },
+    { key: 'rateUrg', label: period === 'now' ? 'Tasa adopción urgentes - histórica (%)' : 'Tasa adopción urgentes (%)', ...rateUrg },
+    { key: 'rateNoUrg', label: period === 'now' ? 'Tasa adopción no urgentes - histórica (%)' : 'Tasa adopción no urgentes (%)', ...rateNoUrg },
+  ];
+
+  return (
+    <main className="max-w-6xl mx-auto px-4 py-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <button
+          onClick={() =>
+            exportCSV({
+              periodLabel: range.label,
+              range,
+              prevRange,
+              stats,
+            })
+          }
+          className="rounded-full bg-[#F5C676] text-[#2B2A55] px-5 py-2 text-sm font-semibold hover:bg-[#f0b85a] transition cursor-pointer"
+          disabled={loading}
+        >
+          {loading ? 'Preparando…' : 'Descargar informe'}
+        </button>
+
+        <div>
+          <h1 className="text-2xl text-[#DD944A] font-semibold">Reportes y estadísticas</h1>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <select
+            className={cx(
+              'rounded-full px-4 py-2 text-sm border transition cursor-pointer'
+            )}
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+          >
+            <option value="now">Actual</option>
+            <option value="7d">Últimos 7 días</option>
+            <option value="30d">Últimos 30 días</option>
+            <option value="all">Histórico</option>
+          </select>
+        </div>
+      </header>
+
+      {indexWarning && (
+        <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-800 text-sm">
+          {indexWarning}
+        </div>
+      )}
+
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 mt-15 sm:mt-6">
+        {stats.map((s) => (
+          <StatsCard key={s.key} s={s} theme={theme} prevRange={prevRange} isNow={range.isNow} />
+        ))}
+      </section>
+
+    </main>
+  );
 }
