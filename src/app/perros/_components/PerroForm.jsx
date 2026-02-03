@@ -5,6 +5,7 @@ import { addDoc, updateDoc, doc, collection, serverTimestamp, getDoc, Timestamp 
 import { auth, db, storage } from '../../../lib/firebase/config';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { ref as storageRef, deleteObject } from 'firebase/storage';
+import { useRouter } from 'next/navigation';  
 import FloatingLabelInput from '../../components/LabelInput';
 import LabelDateInput from '../../components/LabelDateInput';
 import FloatingLabelSelect from '../../components/LabelSelect';
@@ -22,6 +23,22 @@ const formatISODate = (v) => {
 };
 
 const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
+
+  const router = useRouter();
+  const [isOwner, setIsOwner] = useState(false);
+
+  useEffect(() => {
+    const unsub = auth.onAuthStateChanged((u) => {
+      if (!u || !mascotaData?.uidResponsable) {
+        setIsOwner(false);
+        return;
+      }
+      setIsOwner(u.uid === mascotaData.uidResponsable);
+    });
+
+    return () => unsub();
+  }, [mascotaData?.uidResponsable]);
+
   const fileInputRef = useRef();
 
   const [formData, setFormData] = useState({
@@ -613,18 +630,52 @@ const PerroForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         </p>
       )}
 
-      {modo !== 'ver' && (
-        <div className="flex justify-center mt-4 sm:mt-6 pb-4 sm:pb-6">
-          <button 
-            type="submit" 
-            className="bg-[#6AB9F7] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer text-sm sm:text-base"
+      <div className="flex justify-center mt-4 sm:mt-6 pb-4 sm:pb-6">
+        {modo === 'ver' && isOwner && (
+          <><button
+            type="button"
+            onClick={() => router.push(`/perro/${mascotaData.id}/editar`)}
+            className="bg-[#FFE68E] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#f7d86a] transition cursor-pointer mr-3"
+            data-testid="edit-button"
+            aria-label="Editar información del perro"
+          >
+            Editar
+          </button>
+          
+          <button
+            type="button"
+            onClick={() => router.push(`/mascotas/${mascotaData.id}/adoptante`)}
+            className="bg-[#FFE68E] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#f7d86a] transition cursor-pointer"
+            data-testid="edit-button"
+            aria-label="Ver adoptante del perro"
+          >
+              Ver adoptante
+            </button></>
+        )}
+
+        {modo === 'ver' && !isOwner && (
+          <button
+            type="button"
+            onClick={() => router.push(`/perros/${mascotaData.id}/responsable`)}
+            className="bg-[#FFE68E] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#f7d86a] transition cursor-pointer"
+            data-testid="responsable-button"
+            aria-label="Ver responsable del perro"
+          >
+            Información
+          </button>
+        )}
+
+        {modo !== 'ver' && (
+          <button
+            type="submit"
+            className="bg-[#6AB9F7] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer"
             data-testid="submit-button"
             aria-label="Guardar información del perro"
           >
             Guardar
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </form>
   );
 };

@@ -5,6 +5,7 @@ import { addDoc, updateDoc, doc, collection, serverTimestamp, getDoc, Timestamp 
 import { auth, db, storage } from '../../../lib/firebase/config';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { ref as storageRef, deleteObject } from 'firebase/storage';
+import { useRouter } from 'next/navigation';
 import FloatingLabelInput from '../../components/LabelInput';
 import LabelDateInput from '../../components/LabelDateInput';
 import FloatingLabelSelect from '../../components/LabelSelect';
@@ -22,6 +23,22 @@ const formatISODate = (v) => {
 };
 
 const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
+
+  const router = useRouter();
+  const [isOwner, setIsOwner] = useState(false);
+
+  useEffect(() => {
+    const unsub = auth.onAuthStateChanged((u) => {
+      if (!u || !mascotaData?.uidResponsable) {
+        setIsOwner(false);
+        return;
+      }
+      setIsOwner(u.uid === mascotaData.uidResponsable);
+    });
+
+    return () => unsub();
+  }, [mascotaData?.uidResponsable]);
+
   const fileInputRef = useRef();
 
   const [formData, setFormData] = useState({
@@ -85,7 +102,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
     const { name, value } = e.target;
     if (name === 'historia' && value.length > 1500) return;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    
+
     // Limpiar error del campo cuando el usuario empieza a escribir
     if (fieldErrors[name]) {
       setFieldErrors((prev) => {
@@ -108,7 +125,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
       ...prev,
       imagenes: [...prev.imagenes, ...items],
     }));
-    
+
     // Limpiar error de imágenes al agregar una
     if (fieldErrors.imagenes) {
       setFieldErrors((prev) => {
@@ -117,7 +134,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         return newErrors;
       });
     }
-    
+
     e.target.value = '';
   };
 
@@ -130,7 +147,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
     if (!formData.condicion) errores.condicion = 'La condición médica es obligatoria';
     if (!formData.descripcionCondicion) errores.descripcionCondicion = 'La descripción es obligatoria';
     if (!formData.historia) errores.historia = 'La historia es obligatoria';
-    
+
     // Validar que haya al menos una imagen
     if (!formData.imagenes || formData.imagenes.length === 0) {
       errores.imagenes = 'Debes agregar al menos una foto';
@@ -173,7 +190,7 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
     e.preventDefault();
     setError('');
     setSuccess('');
-    
+
     const errores = validarFormulario();
     if (Object.keys(errores).length > 0) {
       setFieldErrors(errores);
@@ -289,8 +306,8 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
   };
 
   return (
-    <form 
-      onSubmit={handleSubmit} 
+    <form
+      onSubmit={handleSubmit}
       className="items-center px-2 sm:px-4 lg:px-6 w-full max-w-7xl mx-auto"
       data-testid="gato-form"
       aria-label="Formulario de registro de gato"
@@ -307,8 +324,8 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
             disabled={modo === 'ver'}
           />
 
-          <div 
-            data-error="imagenes" 
+          <div
+            data-error="imagenes"
             data-testid="imagen-container"
             role="region"
             aria-label="Sección de imágenes"
@@ -349,8 +366,8 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
           </div>
 
           <div className="border-2 border-[#FFE68E] rounded-lg p-3 sm:p-4 lg:p-6 space-y-4 sm:space-y-6">
-            <div 
-              data-error="historia" 
+            <div
+              data-error="historia"
               data-testid="historia-container"
               role="region"
               aria-labelledby="historia-heading"
@@ -373,8 +390,8 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
               <div className="flex justify-between items-center">
                 <div>
                   {fieldErrors.historia && (
-                    <p 
-                      className="text-sm text-red-500 mt-1" 
+                    <p
+                      className="text-sm text-red-500 mt-1"
                       data-testid="error-historia"
                       role="alert"
                       aria-live="polite"
@@ -383,9 +400,9 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
                     </p>
                   )}
                 </div>
-                <div 
+                <div
                   id="historia-counter"
-                  className="text-xs text-right text-gray-500" 
+                  className="text-xs text-right text-gray-500"
                   data-testid="historia-counter"
                   aria-live="polite"
                 >
@@ -466,10 +483,10 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
             <h2 id="personalidad-heading" className="text-base sm:text-lg font-medium text-[#2B2A55] mb-3 sm:mb-4">Personalidad</h2>
             <div className="mt-2 border-l-2 sm:border-l-4 border-[#FFE68E] pl-3 sm:pl-4 lg:pl-6 bg-[#FFF8DC]/30 rounded-r-lg py-2 sm:py-3 space-y-3 sm:space-y-4">
               {rasgosPersonalidad.map(({ name, label }) => (
-                <div 
-                  key={name} 
-                  className="space-y-1" 
-                  data-error={`personalidad_${name}`} 
+                <div
+                  key={name}
+                  className="space-y-1"
+                  data-error={`personalidad_${name}`}
                   data-testid={`personalidad-${name}`}
                   role="group"
                   aria-labelledby={`personalidad-${name}-label`}
@@ -498,8 +515,8 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
                     disabled={modo === 'ver'}
                   />
                   {fieldErrors[`personalidad_${name}`] && (
-                    <p 
-                      className="text-xs text-red-500 ml-2" 
+                    <p
+                      className="text-xs text-red-500 ml-2"
                       data-testid={`error-personalidad-${name}`}
                       role="alert"
                       aria-live="polite"
@@ -519,10 +536,10 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
             <h2 id="compatibilidad-heading" className="text-base sm:text-lg font-medium text-[#2B2A55] mt-6 sm:mt-8 mb-3 sm:mb-4">Bueno con</h2>
             <div className="mt-2 border-l-2 sm:border-l-4 border-[#FFE68E] pl-3 sm:pl-4 lg:pl-6 bg-[#FFF8DC]/30 rounded-r-lg py-2 sm:py-3 space-y-3 sm:space-y-4">
               {camposCompatibilidad.map(({ name, label }) => (
-                <div 
-                  key={name} 
-                  className="space-y-1" 
-                  data-error={`compatibilidad_${name}`} 
+                <div
+                  key={name}
+                  className="space-y-1"
+                  data-error={`compatibilidad_${name}`}
                   data-testid={`compatibilidad-${name}`}
                   role="group"
                   aria-labelledby={`compatibilidad-${name}-label`}
@@ -551,8 +568,8 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
                     disabled={modo === 'ver'}
                   />
                   {fieldErrors[`compatibilidad_${name}`] && (
-                    <p 
-                      className="text-xs text-red-500 ml-2" 
+                    <p
+                      className="text-xs text-red-500 ml-2"
                       data-testid={`error-compatibilidad-${name}`}
                       role="alert"
                       aria-live="polite"
@@ -566,10 +583,10 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
           </section>
         </div>
       </div>
-      
+
       {success && (
-        <p 
-          className="text-green-600 text-center mt-4 text-sm sm:text-base" 
+        <p
+          className="text-green-600 text-center mt-4 text-sm sm:text-base"
           data-testid="success-message"
           role="status"
           aria-live="polite"
@@ -578,8 +595,8 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
         </p>
       )}
       {error && (
-        <p 
-          className="text-red-500 text-center mt-4 text-sm sm:text-base" 
+        <p
+          className="text-red-500 text-center mt-4 text-sm sm:text-base"
           data-testid="error-message"
           role="alert"
           aria-live="assertive"
@@ -587,19 +604,54 @@ const GatoForm = ({ modo = 'crear', mascotaData = null, onSuccess }) => {
           {error}
         </p>
       )}
-      
-      {modo !== 'ver' && (
-        <div className="flex justify-center mt-4 sm:mt-6 pb-4 sm:pb-6">
+
+      <div className="flex justify-center mt-4 sm:mt-6 pb-4 sm:pb-6">
+        {modo === 'ver' && isOwner && (
+          <>
+          <button
+            type="button"
+            onClick={() => router.push(`/gatos/${mascotaData.id}/editar`)}
+            className="bg-[#FFE68E] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#f7d86a] transition cursor-pointer"
+            data-testid="edit-button"
+            aria-label="Editar información del gato"
+          >
+            Editar
+          </button>
+          <button
+            type="button"
+            onClick={() => router.push(`/mascotas/${mascotaData.id}/adoptante`)}
+            className="bg-[#FFE68E] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#f7d86a] transition cursor-pointer mr-3"
+            data-testid="edit-button"
+            aria-label="Ver adoptante del gato"
+          >
+              Ver adoptante
+            </button></>
+        )}
+
+        {modo === 'ver' && !isOwner && (
+          <button
+            type="button"
+            onClick={() => router.push(`/gatos/${mascotaData.id}/responsable`)}
+            className="bg-[#FFE68E] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#f7d86a] transition cursor-pointer"
+            data-testid="responsable-button"
+            aria-label="Ver responsable del gato"
+          >
+            Información
+          </button>
+        )}
+
+        {modo !== 'ver' && (
           <button
             type="submit"
-            className="bg-[#6AB9F7] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer text-sm sm:text-base"
+            className="bg-[#6AB9F7] text-[#2B2A55] py-2 sm:py-3 w-full max-w-sm sm:max-w-md rounded-full font-semibold hover:bg-[#2B2A55] hover:text-white transition cursor-pointer"
             data-testid="submit-button"
             aria-label="Guardar información del gato"
           >
             Guardar
           </button>
-        </div>
-      )}
+        )}
+      </div>
+
     </form>
   );
 };

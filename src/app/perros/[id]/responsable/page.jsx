@@ -44,7 +44,8 @@ export default function ResponsablePage() {
             setError('No se pudo determinar la fundación responsable.');
             return;
           }
-          const fRef = doc(db, 'fundaciones', fundId);
+          const fRef = doc(db, 'usuarios', fundId);
+          console.log('Cargando fundación con ID:', fundId);
           const fSnap = await getDoc(fRef);
 
           if (fSnap.exists()) {
@@ -78,7 +79,7 @@ export default function ResponsablePage() {
             titulo: 'Hogar de paso',
             descripcion: TEXTO_HOGAR_DE_PASO,
             contacto1Label: 'Teléfono',
-            contacto1Valor: den.telefono || den.celular || '',
+            contacto1Valor: den.celular || '',
             contacto2Label: 'Persona encargada',
             contacto2Valor: den.nombre || '',
           });

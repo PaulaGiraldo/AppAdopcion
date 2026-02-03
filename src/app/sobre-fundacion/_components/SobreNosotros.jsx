@@ -6,10 +6,22 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase/config';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import FloatingLabelInput from '@/app/components/LabelInput';
 
-const ABOUT_REF = doc(db, 'paginas', 'iFPkiZEMp25yyPqRPUqz');
+const TextArea = ({ label, name, rows = 6, value, onChange, disabled }) => (
+    <div className="space-y-1">
+        <label className="block text-sm font-medium text-[#2B2A55]">{label}</label>
+        <textarea
+            name={name}
+            rows={rows}
+            value={value || ''}
+            onChange={onChange}
+            disabled={disabled}
+            className="w-full rounded-2xl border border-[#B6D8FF] px-4 py-3 text-sm text-[#2B2A55] bg-white/90 disabled:bg-white"
+        />
+    </div>
+);
 
 export default function AboutContent({ edit = false }) {
     const router = useRouter();
@@ -26,21 +38,34 @@ export default function AboutContent({ edit = false }) {
     // Estado de autenticación
     const [userProfile, setUserProfile] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
+    const [currentUser, setCurrentUser] = useState(null);
 
     // Cargar perfil de usuario
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
             if (firebaseUser) {
+                setCurrentUser(firebaseUser);
                 try {
                     const userDoc = await getDoc(doc(db, 'usuarios', firebaseUser.uid));
                     if (userDoc.exists()) {
-                        setUserProfile(userDoc.data());
+                        const profile = userDoc.data();
+                        setUserProfile(profile);
+                        
+                        // Cargar datos de la fundación
+                        setData({
+                            queSomos: profile.queSomos || '',
+                            mision: profile.mision || '',
+                            telefono: profile.celular || '',
+                            correo: profile.correo || '',
+                            web: profile.web || ''
+                        });
                     }
                 } catch (error) {
                     console.error('Error al cargar perfil:', error);
                 }
             } else {
                 setUserProfile(null);
+                setCurrentUser(null);
             }
             setAuthLoading(false);
         });
@@ -48,42 +73,31 @@ export default function AboutContent({ edit = false }) {
         return () => unsubscribe();
     }, []);
 
-    useEffect(() => {
-        (async () => {
-            try {
-                const snap = await getDoc(ABOUT_REF);
-                if (snap.exists()) {
-                    const v = snap.data();
-                    setData({
-                        queSomos: v.queSomos || '',
-                        mision: v.mision || '',
-                        telefono: v.telefono || '',
-                        correo: v.correo || '',
-                        web: v.web || ''
-                    });
-                }
-            } catch (e) {
-                console.warn('No se pudo cargar /sobreNosotros:', e);
-            }
-        })();
-    }, []);
-
     const save = async () => {
+        if (!currentUser) {
+            setError('No hay usuario autenticado');
+            return;
+        }
+
         setError('');
         setSaving(true);
         try {
             const normalized = {
-                ...data,
-                mision:
-                    Array.isArray(data.mision)
-                        ? data.mision
-                        : String(data.mision || '')
-                            .split('\n')
-                            .map(s => s.trim())
-                            .filter(Boolean),
-                updatedAt: serverTimestamp(),
+                queSomos: data.queSomos || '',
+                mision: Array.isArray(data.mision)
+                    ? data.mision
+                    : String(data.mision || '')
+                        .split('\n')
+                        .map(s => s.trim())
+                        .filter(Boolean),
+                celular: data.telefono || '',
+                correo: data.correo || '',
+                web: data.web || '',
+                fechaActualizacion: serverTimestamp(),
             };
-            await setDoc(ABOUT_REF, normalized, { merge: true });
+            
+            await updateDoc(doc(db, 'usuarios', currentUser.uid), normalized);
+            alert('Información actualizada correctamente');
         } catch (e) {
             console.error(e);
             setError('No se pudo guardar los cambios.');
@@ -92,33 +106,19 @@ export default function AboutContent({ edit = false }) {
         }
     };
 
-    const TextArea = ({ label, name, rows = 6, value, onChange, disabled }) => (
-        <div className="space-y-1">
-            <label className="block text-sm font-medium text-[#2B2A55]">{label}</label>
-            <textarea
-                name={name}
-                rows={rows}
-                value={value || ''}
-                onChange={onChange}
-                disabled={disabled}
-                className="w-full rounded-2xl border border-[#B6D8FF] px-4 py-3 text-sm text-[#2B2A55] bg-white/90 disabled:bg-white"
-            />
-        </div>
-    );
-
     return (
         <main className="max-w-6xl mx-auto px-4 md:px-6 py-8">
             {/* Header con título y botón de editar */}
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-2xl md:text-3xl font-semibold text-[#DD944A]">
-                    Sobre nosotros
+                    {userProfile?.nombreFundacion || 'Sobre la fundación'}
                 </h1>
 
-                {/* Botón de editar solo para admin y solo en modo vista */}
-                {!edit && userProfile?.rol === 'admin' && !authLoading && (
+                {/* Botón de editar solo para la fundación en modo vista */}
+                {!edit && userProfile?.rol === 'fundacion' && !authLoading && (
                     <button
-                        onClick={() => router.push('/sobre-nosotros/editar')}
-                        className="flex items-center gap-2 bg-[#6AB9F7] text-[#2B2A55] px-4 py-2 rounded-full hover:bg-[#2B2A55] transition cursor-pointer"
+                        onClick={() => router.push('/sobre-fundacion/editar')}
+                        className="flex items-center gap-2 bg-[#6AB9F7] text-[#2B2A55] px-4 py-2 rounded-full hover:bg-[#2B2A55] hover:text-white transition cursor-pointer"
                     >
                         <svg
                             className="w-5 h-5"

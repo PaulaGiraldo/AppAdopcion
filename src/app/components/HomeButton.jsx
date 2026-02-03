@@ -10,7 +10,7 @@ import { auth, db } from '@/lib/firebase/config';
 const ROLE_HOME = {
   visitante: '/home/adoptar',
   adoptante: '/home/adoptar',
-  fundacion: '/home/fundacion',
+  fundacion: '/mascotas',
   admin: '/panel',
 };
 

@@ -5,17 +5,20 @@ import {
   collection,
   collectionGroup,
   getCountFromServer,
-  getDocs,
+  doc,
+  getDoc,
   query,
   where,
   Timestamp,
 } from 'firebase/firestore';
-import { db } from '../../lib/firebase/config';
+import { router, useRouter } from 'next/navigation';
+import { db, auth } from '../../lib/firebase/config';
 
 /**********************
  * Config
  **********************/
 const URGENT_THRESHOLD = 70;
+
 
 /**********************
  * Helpers de fecha (UTC)
@@ -69,6 +72,16 @@ function makeRange(period) {
   };
 }
 
+function withMascotaScope(conds, scope) {
+  if (!scope || scope.isAdmin) return conds;
+  return [...conds, where('uidResponsable', '==', scope.uid)];
+}
+
+function withFavScope(conds, scope) {
+  if (!scope || scope.isAdmin) return conds;
+  return [...conds, where('uidResponsableMascota', '==', scope.uid)];
+}
+
 /**
  * Rango anterior inmediatamente adyacente con misma duración.
  * Si el rango es "all" o "now", no hay anterior.
@@ -103,20 +116,20 @@ async function safeCount(qb, setIndexWarning) {
 }
 
 /** Mascotas en adopción ACTUALES (sin filtro de fecha) */
-async function countMascotasEnAdopcionActuales(setIndexWarning) {
+async function countMascotasEnAdopcionActuales(scope, setIndexWarning) {
   const base = collection(db, 'mascotas');
-  const conds = [where('estado', '==', 'en adopcion')];
+  const conds = withMascotaScope([where('estado', '==', 'en adopcion')], scope);
   return safeCount(query(base, ...conds), setIndexWarning);
 }
 
 /** Mascotas en adopción (opcional por rango usando fechaActualizacion) */
-async function countMascotasEnAdopcion(range, setIndexWarning) {
+async function countMascotasEnAdopcion(scope, range, setIndexWarning) {
   if (range.isNow) {
-    return countMascotasEnAdopcionActuales(setIndexWarning);
+    return countMascotasEnAdopcionActuales(scope, setIndexWarning);
   }
 
   const base = collection(db, 'mascotas');
-  const conds = [where('estado', '==', 'en adopcion')];
+  const conds = withMascotaScope([where('estado', '==', 'en adopcion')], scope);
   if (range.start) {
     conds.push(where('fechaActualizacion', '>=', range.start));
     conds.push(where('fechaActualizacion', '<=', range.end));
@@ -125,26 +138,26 @@ async function countMascotasEnAdopcion(range, setIndexWarning) {
 }
 
 /** Urgentes ACTUALES (en adopción ahora mismo) */
-async function countUrgentesActuales(setIndexWarning) {
+async function countUrgentesActuales(scope, setIndexWarning) {
   const base = collection(db, 'mascotas');
-  const conds = [
+  const conds = withMascotaScope([
     where('estado', '==', 'en adopcion'),
     where('urgencia', '>=', URGENT_THRESHOLD),
-  ];
+  ], scope);
   return safeCount(query(base, ...conds), setIndexWarning);
 }
 
 /** Urgentes (urgencia >= threshold y en adopción) */
-async function countUrgentes(range, setIndexWarning) {
+async function countUrgentes(scope, range, setIndexWarning) {
   if (range.isNow) {
-    return countUrgentesActuales(setIndexWarning);
+    return countUrgentesActuales(scope, setIndexWarning);
   }
 
   const base = collection(db, 'mascotas');
-  const conds = [
+  const conds = withMascotaScope([
     where('estado', '==', 'en adopcion'),
     where('urgencia', '>=', URGENT_THRESHOLD),
-  ];
+  ], scope);
   if (range.start) {
     conds.push(where('fechaActualizacion', '>=', range.start));
     conds.push(where('fechaActualizacion', '<=', range.end));
@@ -153,20 +166,20 @@ async function countUrgentes(range, setIndexWarning) {
 }
 
 /** Adopciones HISTÓRICAS (todas las adoptadas sin filtro de fecha) */
-async function countAdopcionesHistoricas(setIndexWarning) {
+async function countAdopcionesHistoricas(scope, setIndexWarning) {
   const base = collection(db, 'mascotas');
-  const conds = [where('estado', '==', 'adoptado')];
+  const conds = withMascotaScope([where('estado', '==', 'adoptado')], scope);
   return safeCount(query(base, ...conds), setIndexWarning);
 }
 
 /** Adopciones en el período (usa fechaAdopcion) */
-async function countAdopciones(range, setIndexWarning) {
+async function countAdopciones(scope, range, setIndexWarning) {
   if (range.isNow) {
-    return countAdopcionesHistoricas(setIndexWarning);
+    return countAdopcionesHistoricas(scope, setIndexWarning);
   }
 
   const base = collection(db, 'mascotas');
-  const conds = [where('estado', '==', 'adoptado')];
+  const conds = withMascotaScope([where('estado', '==', 'adoptado')], scope);
   if (range.start) {
     conds.push(where('fechaAdopcion', '>=', range.start));
     conds.push(where('fechaAdopcion', '<=', range.end));
@@ -175,19 +188,20 @@ async function countAdopciones(range, setIndexWarning) {
 }
 
 /** Favoritos ACTUALES (todos sin filtro de fecha) */
-async function countFavoritosActuales(setIndexWarning) {
+async function countFavoritosActuales(scope, setIndexWarning) {
   const base = collectionGroup(db, 'favoritos');
-  return safeCount(query(base), setIndexWarning);
+  const conds = withFavScope([], scope);
+  return safeCount(query(base, ...conds), setIndexWarning);
 }
 
 /** Favoritos usando collectionGroup en todas las subcolecciones /favoritos */
-async function countFavoritos(range, setIndexWarning) {
+async function countFavoritos(scope, range, setIndexWarning) {
   if (range.isNow) {
-    return countFavoritosActuales(setIndexWarning);
+    return countFavoritosActuales(scope, setIndexWarning);
   }
 
   const base = collectionGroup(db, 'favoritos');
-  const conds = [];
+  const conds = withFavScope([], scope);
   if (range.start) {
     conds.push(where('addedAt', '>=', range.start));
     conds.push(where('addedAt', '<=', range.end));
@@ -196,22 +210,22 @@ async function countFavoritos(range, setIndexWarning) {
 }
 
 /** Adoptados por urgencia HISTÓRICOS */
-async function countAdoptedByUrgencyHistorico(urgent, setIndexWarning) {
+async function countAdoptedByUrgencyHistorico(scope, urgent, setIndexWarning) {
   const base = collection(db, 'mascotas');
   const op = urgent ? '>=' : '<';
-  const conds = [where('estado', '==', 'adoptado'), where('urgencia', op, URGENT_THRESHOLD)];
+  const conds = withMascotaScope([where('estado', '==', 'adoptado'), where('urgencia', op, URGENT_THRESHOLD)], scope);
   return safeCount(query(base, ...conds), setIndexWarning);
 }
 
 /** Adoptados por urgencia en el período */
-async function countAdoptedByUrgency(range, urgent, setIndexWarning) {
+async function countAdoptedByUrgency(scope, range, urgent, setIndexWarning) {
   if (range.isNow) {
-    return countAdoptedByUrgencyHistorico(urgent, setIndexWarning);
+    return countAdoptedByUrgencyHistorico(scope, urgent, setIndexWarning);
   }
 
   const base = collection(db, 'mascotas');
   const op = urgent ? '>=' : '<';
-  const conds = [where('estado', '==', 'adoptado'), where('urgencia', op, URGENT_THRESHOLD)];
+  const conds = withMascotaScope([where('estado', '==', 'adoptado'), where('urgencia', op, URGENT_THRESHOLD)], scope);
   if (range.start) {
     conds.push(where('fechaAdopcion', '>=', range.start));
     conds.push(where('fechaAdopcion', '<=', range.end));
@@ -220,21 +234,21 @@ async function countAdoptedByUrgency(range, urgent, setIndexWarning) {
 }
 
 /** Publicadas HISTÓRICAS por urgencia (todas) */
-async function countPublishedByUrgencyHistorico(urgent, setIndexWarning) {
+async function countPublishedByUrgencyHistorico(scope, urgent, setIndexWarning) {
   const op = urgent ? '>=' : '<';
   const base = collection(db, 'mascotas');
 
   // Todas las mascotas con la urgencia correspondiente (adoptadas + en adopción)
-  const condsAdopt = [
+  const condsAdopt = withMascotaScope([
     where('estado', '==', 'adoptado'),
     where('urgencia', op, URGENT_THRESHOLD),
-  ];
+  ], scope);
   const adoptadas = await safeCount(query(base, ...condsAdopt), setIndexWarning);
 
-  const condsEnAdop = [
+  const condsEnAdop = withMascotaScope([
     where('estado', '==', 'en adopcion'),
     where('urgencia', op, URGENT_THRESHOLD),
-  ];
+  ], scope);
   const enAdopcion = await safeCount(query(base, ...condsEnAdop), setIndexWarning);
 
   if (adoptadas === null || enAdopcion === null) return null;
@@ -246,19 +260,19 @@ async function countPublishedByUrgencyHistorico(urgent, setIndexWarning) {
  * Para períodos cortos: cuenta todas las mascotas que estaban disponibles
  * al inicio del período O fueron adoptadas durante el período.
  */
-async function countPublishedByUrgency(range, urgent, setIndexWarning) {
+async function countPublishedByUrgency(scope, range, urgent, setIndexWarning) {
   if (range.isNow) {
-    return countPublishedByUrgencyHistorico(urgent, setIndexWarning);
+    return countPublishedByUrgencyHistorico(scope, urgent, setIndexWarning);
   }
 
   const op = urgent ? '>=' : '<';
   const base = collection(db, 'mascotas');
 
   // Mascotas que fueron adoptadas en el período
-  const condsAdopt = [
+  const condsAdopt = withMascotaScope([
     where('estado', '==', 'adoptado'),
     where('urgencia', op, URGENT_THRESHOLD),
-  ];
+  ], scope);
   if (range.start) {
     condsAdopt.push(where('fechaAdopcion', '>=', range.start));
     condsAdopt.push(where('fechaAdopcion', '<=', range.end));
@@ -267,10 +281,10 @@ async function countPublishedByUrgency(range, urgent, setIndexWarning) {
 
   // Mascotas actualmente en adopción con esa urgencia
   // (que estaban disponibles durante el período)
-  const condsEnAdop = [
+  const condsEnAdop = withMascotaScope([
     where('estado', '==', 'en adopcion'),
     where('urgencia', op, URGENT_THRESHOLD),
-  ];
+  ], scope);
   const enAdop = await safeCount(query(base, ...condsEnAdop), setIndexWarning);
 
   if (enAdop === null || adoptadas === null) return null;
@@ -374,6 +388,38 @@ function StatsCard({ s, theme = 'blue', prevRange = null, isNow = false }) {
 }
 
 export default function EstadisticasPage() {
+
+  const router = useRouter();
+  const [scope, setScope] = useState(null);
+  // scope: { uid, isAdmin, isFundacion }
+
+  useEffect(() => {
+    const unsub = auth.onAuthStateChanged(async (u) => {
+      if (!u) { router.replace('/login'); return; }
+
+      const perfilSnap = await getDoc(doc(db, 'usuarios', u.uid));
+
+      if (!perfilSnap.exists()) {
+        router.replace('/login');
+        return;
+      }
+
+      const rol = (perfilSnap.data()?.rol || '').toLowerCase();
+
+      const isAdmin = rol === 'admin';
+      const isFundacion = rol === 'fundacion';
+
+      if (!isAdmin && !isFundacion) {
+        router.replace('/home/adoptar');
+        return;
+      }
+
+      setScope({ uid: u.uid, isAdmin, isFundacion });
+    });
+
+    return () => unsub();
+  }, [router]);
+
   const [period, setPeriod] = useState('now');
   const range = useMemo(() => makeRange(period), [period]);
   const prevRange = useMemo(() => prevOf(range, period), [range, period]);
@@ -390,23 +436,24 @@ export default function EstadisticasPage() {
   const [rateNoUrg, setRateNoUrg] = useState({ curr: null, prev: null, delta: null });
 
   useEffect(() => {
+    if (!scope) return;
     let mounted = true;
     setLoading(true);
     setIndexWarning('');
 
     async function run() {
       const [aC, eC, uC, fC] = await Promise.all([
-        countAdopciones(range, setIndexWarning),
-        countMascotasEnAdopcion(range, setIndexWarning),
-        countUrgentes(range, setIndexWarning),
-        countFavoritos(range, setIndexWarning),
+        countAdopciones(scope, range, setIndexWarning),
+        countMascotasEnAdopcion(scope, range, setIndexWarning),
+        countUrgentes(scope, range, setIndexWarning),
+        countFavoritos(scope, range, setIndexWarning),
       ]);
 
       const [adoptedUrgC, pubUrgC, adoptedNoUrgC, pubNoUrgC] = await Promise.all([
-        countAdoptedByUrgency(range, true, setIndexWarning),
-        countPublishedByUrgency(range, true, setIndexWarning),
-        countAdoptedByUrgency(range, false, setIndexWarning),
-        countPublishedByUrgency(range, false, setIndexWarning),
+        countAdoptedByUrgency(scope, range, true, setIndexWarning),
+        countPublishedByUrgency(scope, range, true, setIndexWarning),
+        countAdoptedByUrgency(scope, range, false, setIndexWarning),
+        countPublishedByUrgency(scope, range, false, setIndexWarning),
       ]);
       const rateUrgC = computeRate(adoptedUrgC, pubUrgC);
       const rateNoUrgC = computeRate(adoptedNoUrgC, pubNoUrgC);
@@ -415,16 +462,16 @@ export default function EstadisticasPage() {
       let adoptedUrgP = null, pubUrgP = null, adoptedNoUrgP = null, pubNoUrgP = null;
       if (prevRange) {
         [aP, eP, uP, fP] = await Promise.all([
-          countAdopciones(prevRange, setIndexWarning),
-          countMascotasEnAdopcion(prevRange, setIndexWarning),
-          countUrgentes(prevRange, setIndexWarning),
-          countFavoritos(prevRange, setIndexWarning),
+          countAdopciones(scope, prevRange, setIndexWarning),
+          countMascotasEnAdopcion(scope, prevRange, setIndexWarning),
+          countUrgentes(scope, prevRange, setIndexWarning),
+          countFavoritos(scope, prevRange, setIndexWarning),
         ]);
         [adoptedUrgP, pubUrgP, adoptedNoUrgP, pubNoUrgP] = await Promise.all([
-          countAdoptedByUrgency(prevRange, true, setIndexWarning),
-          countPublishedByUrgency(prevRange, true, setIndexWarning),
-          countAdoptedByUrgency(prevRange, false, setIndexWarning),
-          countPublishedByUrgency(prevRange, false, setIndexWarning),
+          countAdoptedByUrgency(scope, prevRange, true, setIndexWarning),
+          countPublishedByUrgency(scope, prevRange, true, setIndexWarning),
+          countAdoptedByUrgency(scope, prevRange, false, setIndexWarning),
+          countPublishedByUrgency(scope, prevRange, false, setIndexWarning),
         ]);
       }
 
@@ -450,7 +497,7 @@ export default function EstadisticasPage() {
 
     run();
     return () => { mounted = false; };
-  }, [period, range, prevRange]);
+  }, [scope, period, range, prevRange]);
 
   const stats = [
     { key: 'enAdopcion', label: period === 'now' ? 'Mascotas actualmente en adopción' : 'Mascotas en adopción', ...enAdopcion },

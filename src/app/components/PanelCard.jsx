@@ -98,7 +98,7 @@ export default function PanelCard({
         )}
 
         {/* Nombre + pill */}
-        <div className="min-w-0">
+        <div className="min-w-0 overflow-hidden">
           {Title}
 
           <div className="mt-3">

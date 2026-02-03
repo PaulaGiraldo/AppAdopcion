@@ -42,6 +42,14 @@ export default function Home() {
           />
         </div>
       </div>
+
+      {/* Enlace Manual de Usuario */}
+      <Link
+        href="https://hachiko-1.gitbook.io/hachiko-docs/"
+        className="fixed bottom-6 left-6 text-white text-sm underline hover:text-[#FFE68E] transition z-10"
+      >
+        Manual de usuario
+      </Link>
     </section>
   );
 }

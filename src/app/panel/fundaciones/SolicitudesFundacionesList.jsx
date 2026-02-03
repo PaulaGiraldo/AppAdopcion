@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, orderBy, updateDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { db, auth } from '@/lib/firebase/config';
 import CardSolicitud from '@/app/components/CardSolicitud';
 import ModalSolicitud from './ModalSolicitud';
@@ -83,7 +83,7 @@ const SolicitudesFundacionesList = () => {
                 nombreFundacion: fundacion.nombreFundacion,
                 correo: fundacion.correo,
                 celular: fundacion.celular,
-                documento: fundacion.documento,
+                cedula: fundacion.documento,
                 direccion: fundacion.direccion || '',
                 foto: fundacion.foto || DEFAULT_PHOTO,
                 rol: 'fundacion',
@@ -107,9 +107,14 @@ const SolicitudesFundacionesList = () => {
                 passwordTemporal
             );
 
+            // Cerrar la sesión del nuevo usuario para que no afecte al admin
+            await signOut(auth);
+
             alert('Solicitud aceptada correctamente. Se ha enviado un correo con las credenciales de acceso.');
             setModalAbierto(false);
-            fetchSolicitudes();
+            
+            // Recargar la página para restaurar la sesión del admin
+            window.location.reload();
         } catch (error) {
             console.error('Error al aceptar solicitud:', error);
             

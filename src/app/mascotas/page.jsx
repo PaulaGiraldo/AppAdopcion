@@ -10,7 +10,7 @@ import {
 } from 'firebase/firestore';
 import AnimalCard from '@/app/components/ListaCard';
 
-const URGENT_THRESHOLD = 70; 
+const URGENT_THRESHOLD = 70;
 
 function rangeForAgeBucket(bucket) {
     if (!bucket || bucket === 'todas') return null;
@@ -65,16 +65,16 @@ export default function MascotasPage() {
     // Manejar autenticación y perfil de usuario
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-            
+
             if (firebaseUser) {
                 setUser(firebaseUser);
-                
+
                 try {
                     const userDoc = await getDoc(doc(db, 'usuarios', firebaseUser.uid));
-                    
+
                     if (userDoc.exists()) {
                         const profileData = userDoc.data();
-                        
+
                         setUserProfile(profileData);
                     } else {
                         console.warn(' Usuario autenticado pero sin documento en Firestore');
@@ -88,7 +88,7 @@ export default function MascotasPage() {
                 setUser(null);
                 setUserProfile(null);
             }
-            
+
             setAuthLoading(false);
         });
 
@@ -109,21 +109,34 @@ export default function MascotasPage() {
     const toggleFav = async (petId) => {
         const u = auth.currentUser;
         if (!u) { alert('Inicia sesión para agregar favoritos'); return; }
-        const ref = doc(db, 'usuarios', u.uid, 'favoritos', petId);
-        const exists = await getDoc(ref);
-        if (exists.exists()) {
-            await deleteDoc(ref);
-            setFavIds(prev => { const n = new Set(prev); n.delete(petId); return n; });
-        } else {
-            await setDoc(ref, { addedAt: Timestamp.now() });
-            setFavIds(prev => new Set(prev).add(petId));
-        }
-    };
 
+        const favRef = doc(db, 'usuarios', u.uid, 'favoritos', petId);
+        const exists = await getDoc(favRef);
+
+        if (exists.exists()) {
+            await deleteDoc(favRef);
+            setFavIds(prev => { const n = new Set(prev); n.delete(petId); return n; });
+            return;
+        }
+
+        const petSnap = await getDoc(doc(db, 'mascotas', petId));
+        if (!petSnap.exists()) return;
+
+        const pet = petSnap.data();
+
+        await setDoc(favRef, {
+            addedAt: Timestamp.now(),
+            mascotaId: petId,
+            uidResponsableMascota: pet.uidResponsable || null,
+            tipo: pet.tipo || null,
+        });
+
+        setFavIds(prev => new Set(prev).add(petId));
+    };
     const runQuery = async () => {
         setLoading(true);
         try {
-            
+
             let base = collection(db, 'mascotas');
             const conds = [];
 
@@ -131,17 +144,17 @@ export default function MascotasPage() {
             if (userProfile?.rol === 'fundacion' && user?.uid) {
                 console.log('✅ APLICANDO FILTRO DE FUNDACIÓN:', user.uid);
                 conds.push(where('uidResponsable', '==', user.uid));
-            } 
+            }
 
             if (specie && specie !== 'todas') {
                 conds.push(where('tipo', '==', specie));
             }
-            
+
             // Solo aplicar filtro de zona si NO es fundación
             if (zona && zona !== 'todas' && userProfile?.rol !== 'fundacion') {
                 conds.push(where('responsableDenorm.zona', '==', zona));
             }
-            
+
             if (salud && salud !== 'todas') {
                 conds.push(where('condicion', '==', salud));
             }
@@ -152,20 +165,20 @@ export default function MascotasPage() {
                 conds.push(where('nacimiento', '<=', Timestamp.fromDate(r.max)));
             }
 
-            
+
 
             const q = query(base, ...conds, limit(60));
             const snap = await getDocs(q);
             const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-            
+
 
             const filtered = rows.filter((p) => {
                 const urg = p.urgencia ?? 0;
                 const isUrg = urg >= URGENT_THRESHOLD;
                 if (soloUrgentes === true) return isUrg;
                 if (soloUrgentes === false) return !isUrg;
-                return true; 
+                return true;
             });
 
             const sorted = filtered.sort((a, b) => {
@@ -191,7 +204,7 @@ export default function MascotasPage() {
         }
     };
     // Ejecutar query cuando termine de cargar la autenticación O cuando cambien los filtros
-    useEffect(() => {         
+    useEffect(() => {
         if (!authLoading) {
             runQuery();
         }
@@ -209,7 +222,7 @@ export default function MascotasPage() {
 
     return (
         <main className="max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-8">
-            
+
             {/* Título condicional para fundaciones */}
             {userProfile?.rol === 'fundacion' && (
                 <div className="mb-6">
@@ -255,6 +268,14 @@ export default function MascotasPage() {
                 </select>
 
                 <div className="w-px h-6 bg-[#E5E7EB] mx-1" />
+
+                <button
+                    type="button"
+                    onClick={() => router.push('/estadisticas')}
+                    className="px-3 py-1.5 rounded-full border bg-white text-[#2B2A55] border-[#E5E7EB] text-sm hover:shadow transition cursor-pointer"
+                >
+                    Estadísticas
+                </button>
             </section>
 
             {/* Grid */}
@@ -280,7 +301,7 @@ export default function MascotasPage() {
                     })}
                     {pets.length === 0 && (
                         <div className="text-sm text-[#2B2A55] col-span-full">
-                            {userProfile?.rol === 'fundacion' 
+                            {userProfile?.rol === 'fundacion'
                                 ? 'Aún no has registrado mascotas en tu fundación.'
                                 : 'No hay resultados con los filtros actuales.'}
                         </div>

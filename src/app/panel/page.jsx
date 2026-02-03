@@ -156,7 +156,7 @@ export default function PanelPage() {
                 <PillBtn onClick={() => router.push('/estadisticas')}>Ver estadísticas</PillBtn>
 
                 {isAdmin && (
-                    <PillBtn onClick={() => router.push('/fundaciones')}>Ver fundaciones</PillBtn>
+                    <PillBtn onClick={() => router.push('/panel/fundaciones')}>Ver fundaciones</PillBtn>
                 )}
 
                 {/* Agregar animal (menú) */}

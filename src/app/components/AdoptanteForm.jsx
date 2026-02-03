@@ -171,7 +171,7 @@ export default function AdoptanteForm({
               </div>
 
               {/* Columna 3 */}
-              <aside className="flex flex-col items-center gap-4">
+              <aside className="flex flex-col items-end gap-4">
                 <div className="w-[260px] h-[260px] rounded-2xl bg-[#FFE68E] flex items-center justify-center overflow-hidden">
                   <Image
                     src={form.fotoUrl || '/imagen.png'}
@@ -187,14 +187,14 @@ export default function AdoptanteForm({
                   <button
                     onClick={onSave}
                     disabled={saving}
-                    className="self-end rounded-full bg-[#FFE68E] text-[#2B2A55] px-5 py-2 text-sm font-semibold hover:bg-[#f7d86a] transition disabled:opacity-60 cursor-pointer"
+                    className="rounded-full bg-[#FFE68E] text-[#2B2A55] px-5 py-2 text-sm font-semibold hover:bg-[#f7d86a] transition disabled:opacity-60 cursor-pointer"
                   >
                     {saving ? 'Guardando…' : 'Guardar cambios'}
                   </button>
                 ) : (
                   <button
                     onClick={() => router.push(`/panel/${petId}/responsable/editar`)}
-                    className="self-end rounded-full bg-[#FFE68E] text-[#2B2A55] px-5 py-2 text-sm font-semibold hover:bg-[#f7d86a] transition cursor-pointer"
+                    className="rounded-full bg-[#FFE68E] text-[#2B2A55] px-5 py-2 text-sm font-semibold hover:bg-[#f7d86a] transition cursor-pointer"
                   >
                     Editar adoptante
                   </button>

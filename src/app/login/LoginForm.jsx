@@ -185,7 +185,7 @@ const LoginForm = () => {
                                 id="rememberMe"
                                 checked={rememberMe}
                                 onChange={(e) => setRememberMe(e.target.checked)}
-                                className="h-4 w-4 text-[#2B2A55] focus:ring-[#2B2A55] border-gray-300 rounded"
+                                className="h-4 w-4 text-[#2B2A55] focus:ring-[#2B2A55] border-gray-300 rounded cursor-pointer"
                             />
                             <label htmlFor="rememberMe" className="ml-2 block text-sm text-gray-700">
                                 Mantener la sesión iniciada

@@ -1,7 +1,22 @@
+import { redirect } from 'next/navigation';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
 
-export default function Page({ searchParams }) {
-  const raw = searchParams?.radicado;
-  const radicado = Array.isArray(raw) ? raw[0] : raw ?? null;
+export default async function Page({ searchParams }) {
+  const params = await searchParams;
+  const raw = params?.radicado;
+  const radicado = Array.isArray(raw) ? raw[0] : raw;
+
+  if (!radicado) {
+    redirect('/comentarios/nuevo');
+  }
+
+  const ref = doc(db, 'comentarios', radicado);
+  const snap = await getDoc(ref);
+
+  if (!snap.exists()) {
+    redirect('/comentarios/nuevo');
+  }
 
   return (
     <main className="max-w-4xl mx-auto px-4 md:px-6 py-8">
